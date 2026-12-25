@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ASIX STUDIO Official — Tes Koneksi Tahap 0</title>
+  <meta name="theme-color" content="#f97316" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./css/tokens.css" />
+</head>
+<body>
+  <main class="stage0-wrap">
+    <header class="stage0-header">
+      <div>
+        <div class="brand-pill">Tahap 0 • Verifikasi Fondasi</div>
+        <h1>ASIX STUDIO Official</h1>
+        <p>Uji koneksi Firebase Auth (Google Whitelist), Cloud Firestore, Security Rules, dan Cloudinary.</p>
+      </div>
+      <div id="overallStatus" class="overall-badge">Menunggu 4/4 Tes Hijau...</div>
+    </header>
+
+    <section class="grid-cards">
+      <!-- TES 1: FIRESTORE PUBLIC READ -->
+      <article class="card">
+        <div class="card-top">
+          <div>
+            <h2>1. Koneksi Firestore (Publik)</h2>
+            <p class="card-sub">Membaca koleksi publik <code>settings/site_config</code> tanpa login.</p>
+          </div>
+          <span id="badgeFirestore" class="status-pill wait">Mengecek...</span>
+        </div>
+        <div class="btn-row">
+          <button id="btnTestFirestore" class="btn-secondary" type="button">Uji Ulang Firestore</button>
+        </div>
+        <div id="logFirestore" class="log-box">Menghubungkan ke server Cloud Firestore...</div>
+      </article>
+
+      <!-- TES 2: GOOGLE SIGN-IN + WHITELIST -->
+      <article class="card">
+        <div class="card-top">
+          <div>
+            <h2>2. Login Google + Whitelist</h2>
+            <p class="card-sub">OAuth Gmail & validasi otomatis koleksi <code>members</code>.</p>
+          </div>
+          <span id="badgeAuth" class="status-pill">Belum Tes</span>
+        </div>
+        <div class="btn-row">
+          <button id="btnLoginGoogle" class="btn-primary" type="button">Masuk dengan Google</button>
+          <button id="btnLogout" class="btn-danger" type="button" style="display:none;">Keluar</button>
+        </div>
+        <div id="logAuth" class="log-box">Klik <strong>Masuk dengan Google</strong> lalu pilih akun Super Admin <code>asixstudio.001@gmail.com</code>.</div>
+      </article>
+
+      <!-- TES 3: SUPER ADMIN WRITE RULES -->
+      <article class="card">
+        <div class="card-top">
+          <div>
+            <h2>3. Hak Tulis Super Admin</h2>
+            <p class="card-sub">Menguji Security Rules & membuat data awal <code>settings/site_config</code>.</p>
+          </div>
+          <span id="badgeWrite" class="status-pill">Menunggu Login</span>
+        </div>
+        <div class="btn-row">
+          <button id="btnInitSettings" class="btn-primary" type="button" disabled>Inisialisasi Site Config</button>
+        </div>
+        <div id="logWrite" class="log-box">Login sebagai <code>super_admin</code> di Kartu 2 terlebih dahulu untuk mengaktifkan tombol ini.</div>
+      </article>
+
+      <!-- TES 4: CLOUDINARY UPLOAD + KOMPRESI -->
+      <article class="card">
+        <div class="card-top">
+          <div>
+            <h2>4. Upload & Kompres Cloudinary</h2>
+            <p class="card-sub">Pilih foto galeri → kompres otomatis (&lt; 200 KB) → upload ke folder <code>asix-studio</code>.</p>
+          </div>
+          <span id="badgeCloud" class="status-pill">Belum Tes</span>
+        </div>
+        <div class="btn-row">
+          <label for="fileUploadTest" class="file-label btn-primary">Pilih Gambar dari Galeri</label>
+          <input id="fileUploadTest" type="file" accept="image/*" />
+        </div>
+        <img id="previewUpload" class="preview-img" alt="Pratinjau hasil upload Cloudinary" />
+        <div id="logCloud" class="log-box">Siap menguji upload unsigned preset <code>asix_studio_unsigned</code> ke cloud <code>gfiadepi</code>.</div>
+      </article>
+    </section>
+
+    <p class="footer-note">
+      © 2026 ASIX STUDIO • WhatsApp Official:
+      <a id="waFooterLink" href="#" target="_blank" rel="noopener noreferrer">0851-1314-8357</a>
+    </p>
+  </main>
+
+  <script type="module">
+    import { APP_CONFIG, DEFAULT_SITE_SETTINGS } from "./js/config.js";
+    import {
+      auth,
+      db,
+      doc,
+      getDoc,
+      setDoc,
+      serverTimestamp,
+      onAuthStateChanged,
+      loginWithGoogleWhitelist,
+      fetchMemberProfile,
+      logoutGoogle
+    } from "./js/firebase.js";
+    import { uploadImageToStorage } from "./js/storage.js";
+    import { escapeHtml, formatBytes, buildWaLink } from "./js/utils.js";
+
+    const state = {
+      firestoreOk: false,
+      authOk: false,
+      writeOk: false,
+      cloudOk: false,
+      currentMember: null
+    };
+
+    const el = {
+      overall: document.getElementById("overallStatus"),
+      badgeFirestore: document.getElementById("badgeFirestore"),
+      logFirestore: document.getElementById("logFirestore"),
+      btnTestFirestore: document.getElementById("btnTestFirestore"),
+      badgeAuth: document.getElementById("badgeAuth"),
+      logAuth: document.getElementById("logAuth"),
+      btnLoginGoogle: document.getElementById("btnLoginGoogle"),
+      btnLogout: document.getElementById("btnLogout"),
+      badgeWrite: document.getElementById("badgeWrite"),
+      logWrite: document.getElementById("logWrite"),
+      btnInitSettings: document.getElementById("btnInitSettings"),
+      badgeCloud: document.getElementById("badgeCloud"),
+      logCloud: document.getElementById("logCloud"),
+      fileUploadTest: document.getElementById("fileUploadTest"),
+      previewUpload: document.getElementById("previewUpload"),
+      waFooterLink: document.getElementById("waFooterLink")
+    };
+
+    el.waFooterLink.href = buildWaLink(
+      APP_CONFIG.whatsappDisplay,
+      "Halo Admin ASIX STUDIO, saya sedang menguji koneksi Tahap 0."
+    );
+
+    function setBadge(target, type, text) {
+      target.className = `status-pill ${type}`;
+      target.textContent = text;
+    }
+
+    function refreshOverall() {
+      const passed = [state.firestoreOk, state.authOk, state.writeOk, state.cloudOk].filter(Boolean).length;
+      if (passed === 4) {
+        el.overall.className = "overall-badge all-green";
+        el.overall.textContent = "4/4 HIJAU — Fondasi Siap Lanjut Tahap 1!";
+      } else {
+        el.overall.className = "overall-badge";
+        el.overall.textContent = `Progres Verifikasi: ${passed}/4 Hijau`;
+      }
+    }
+
+    // 1. Tes Baca Firestore Publik
+    async function testFirestoreRead() {
+      setBadge(el.badgeFirestore, "wait", "Mengecek...");
+      el.logFirestore.innerHTML = "Membaca dokumen <code>settings/site_config</code>...";
+      try {
+        const snap = await getDoc(doc(db, "settings", "site_config"));
+        state.firestoreOk = true;
+        setBadge(el.badgeFirestore, "ok", "HIJAU ✓");
+        if (snap.exists()) {
+          const data = snap.data();
+          el.logFirestore.innerHTML = `Berhasil terhubung ke Firestore! Dokumen <code>settings/site_config</code> ditemukan (Brand: <strong>${escapeHtml(data.brand_name || "ASIX STUDIO")}</strong>).`;
+        } else {
+          el.logFirestore.innerHTML = `Berhasil terhubung ke Firestore! Dokumen <code>settings/site_config</code> masih kosong (normal sebelum Kartu 3 diklik).`;
+        }
+      } catch (err) {
+        state.firestoreOk = false;
+        setBadge(el.badgeFirestore, "err", "ERROR");
+        el.logFirestore.innerHTML = `Gagal baca Firestore: <code>${escapeHtml(err.code || "")}</code> ${escapeHtml(err.message)}`;
+      }
+      refreshOverall();
+    }
+
+    // 2. Handler Status Login & Whitelist
+    function renderLoggedInMember(member) {
+      state.currentMember = member;
+      state.authOk = true;
+      setBadge(el.badgeAuth, "ok", "HIJAU ✓");
+      el.btnLoginGoogle.style.display = "none";
+      el.btnLogout.style.display = "inline-flex";
+      el.logAuth.innerHTML = `
+        <strong>Login Whitelist Lolos!</strong><br/>
+        Nama: <strong>${escapeHtml(member.nama)}</strong><br/>
+        Email: <code>${escapeHtml(member.email)}</code><br/>
+        Role: <code>${escapeHtml(member.role)}</code> • Status: <code>${escapeHtml(member.status)}</code>
+      `;
+
+      if (member.role === "super_admin") {
+        el.btnInitSettings.disabled = false;
+        if (!state.writeOk) {
+          setBadge(el.badgeWrite, "wait", "Siap Uji");
+          el.logWrite.innerHTML = "Akun <code>super_admin</code> terverifikasi! Klik <strong>Inisialisasi Site Config</strong> untuk uji tulis Firestore.";
+        }
+      } else {
+        el.btnInitSettings.disabled = true;
+        setBadge(el.badgeWrite, "err", "Bukan Admin");
+        el.logWrite.innerHTML = "Akun ini login sebagai member biasa, bukan <code>super_admin</code>.";
+      }
+      refreshOverall();
+    }
+
+    function renderLoggedOut(message) {
+      state.currentMember = null;
+      state.authOk = false;
+      el.btnLoginGoogle.style.display = "inline-flex";
+      el.btnLogout.style.display = "none";
+      el.btnInitSettings.disabled = true;
+      if (message) {
+        el.logAuth.innerHTML = message;
+      }
+      refreshOverall();
+    }
+
+    el.btnLoginGoogle.addEventListener("click", async () => {
+      setBadge(el.badgeAuth, "wait", "Memproses...");
+      el.btnLoginGoogle.disabled = true;
+      try {
+        const { member } = await loginWithGoogleWhitelist();
+        renderLoggedInMember(member);
+      } catch (err) {
+        setBadge(el.badgeAuth, "err", "DITOLAK / ERROR");
+        renderLoggedOut(`<strong>Info Login:</strong> ${escapeHtml(err.message)}<br/><code>${escapeHtml(err.code || "")}</code>`);
+      } finally {
+        el.btnLoginGoogle.disabled = false;
+      }
+    });
+
+    el.btnLogout.addEventListener("click", async () => {
+      await logoutGoogle();
+      setBadge(el.badgeAuth, "", "Keluar");
+      renderLoggedOut("Berhasil keluar. Klik <strong>Masuk dengan Google</strong> untuk tes ulang.");
+    });
+
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) return;
+      try {
+        const member = await fetchMemberProfile(user.email);
+        if (member && member.status === "aktif") {
+          renderLoggedInMember(member);
+        } else {
+          await logoutGoogle();
+          setBadge(el.badgeAuth, "err", "TIDAK TERDAFTAR");
+          renderLoggedOut("Sesi sebelumnya dikeluarkan karena email tidak aktif di whitelist <code>members</code>.");
+        }
+      } catch (err) {
+        console.warn("Cek sesi awal:", err);
+      }
+    });
+
+    // 3. Tes Tulis Super Admin ke settings/site_config
+    el.btnInitSettings.addEventListener("click", async () => {
+      setBadge(el.badgeWrite, "wait", "Menyimpan...");
+      el.btnInitSettings.disabled = true;
+      try {
+        await setDoc(
+          doc(db, "settings", "site_config"),
+          {
+            ...DEFAULT_SITE_SETTINGS,
+            updated_at: serverTimestamp()
+          },
+          { merge: true }
+        );
+        state.writeOk = true;
+        setBadge(el.badgeWrite, "ok", "HIJAU ✓");
+        el.logWrite.innerHTML = "<strong>Sukses!</strong> Dokumen <code>settings/site_config</code> berhasil ditulis ke Firestore. Hak tulis Super Admin & Security Rules 100% jalan.";
+        await testFirestoreRead();
+      } catch (err) {
+        state.writeOk = false;
+        setBadge(el.badgeWrite, "err", "ERROR");
+        el.logWrite.innerHTML = `Gagal tulis ke Firestore: <code>${escapeHtml(err.code || "")}</code> ${escapeHtml(err.message)}`;
+      } finally {
+        el.btnInitSettings.disabled = false;
+      }
+      refreshOverall();
+    });
+
+    // 4. Tes Kompresi & Upload Cloudinary
+    el.fileUploadTest.addEventListener("change", async (event) => {
+      const file = event.target.files?.[0];
+      if (!file) return;
+
+      setBadge(el.badgeCloud, "wait", "Mengompres & Upload...");
+      el.logCloud.innerHTML = `Memproses <strong>${escapeHtml(file.name)}</strong> (${formatBytes(file.size)})...`;
+
+      try {
+        const res = await uploadImageToStorage(file);
+        state.cloudOk = true;
+        setBadge(el.badgeCloud, "ok", "HIJAU ✓");
+        el.previewUpload.src = res.url;
+        el.previewUpload.classList.add("show");
+        el.logCloud.innerHTML = `
+          <strong>Upload Cloudinary Sukses!</strong><br/>
+          Ukuran asli: <code>${formatBytes(res.originalBytes)}</code> → Setelah kompres: <code>${formatBytes(res.compressedBytes)}</code><br/>
+          Resolusi: <code>${res.width}x${res.height}px</code> (${escapeHtml(res.format)})<br/>
+          URL: <a href="${escapeHtml(res.url)}" target="_blank" rel="noopener noreferrer" style="color:#fdba74;">Buka Gambar ↗</a>
+        `;
+      } catch (err) {
+        state.cloudOk = false;
+        setBadge(el.badgeCloud, "err", "ERROR");
+        el.logCloud.innerHTML = `Gagal upload: ${escapeHtml(err.message)}`;
+      } finally {
+        el.fileUploadTest.value = "";
+      }
+      refreshOverall();
+    });
+
+    el.btnTestFirestore.addEventListener("click", testFirestoreRead);
+
+    // Daftarkan Service Worker ringan
+    if ("serviceWorker" in navigator) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+
+    // Jalankan tes koneksi publik otomatis saat halaman dibuka
+    testFirestoreRead();
+  </script>
+</body>
+</html>

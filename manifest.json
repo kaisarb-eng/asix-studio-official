@@ -1,0 +1,10 @@
+{
+  "name": "ASIX STUDIO Official",
+  "short_name": "ASIX STUDIO",
+  "description": "Ekosistem Belajar AI, Asix Academy, Asix Store & Tools Digital ASIX STUDIO.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#070b14",
+  "theme_color": "#f97316",
+  "orientation": "portrait-primary"
+}
