@@ -546,8 +546,12 @@ function renderModulsBlock(moduls) {
                   <h3>${escapeHtml(m.nama_modul)}</h3>
                   <p>${escapeHtml(m.deskripsi || "Modul terstruktur ASIX STUDIO.")}</p>
                   <div class="price-row">
-                    ${m.harga_normal ? `<span class="price-strike">${formatRupiah(m.harga_normal)}</span>` : ""}
-                    <span class="price-now">${formatRupiah(m.harga_promo || m.harga_normal || 0)}</span>
+                    ${
+                      Number(m.harga_normal) > 0 && Number(m.harga_promo) > 0 && Number(m.harga_promo) < Number(m.harga_normal)
+                        ? `<span class="price-strike">${formatRupiah(m.harga_normal)}</span>
+                           <span class="price-now">${formatRupiah(m.harga_promo)}</span>`
+                        : `<span class="price-now">${Number(m.harga_promo || m.harga_normal) > 0 ? formatRupiah(m.harga_promo || m.harga_normal) : "Gratis"}</span>`
+                    }
                   </div>
                   <a href="#/academy" class="btn btn-primary btn-sm">Preview &amp; Detail Modul</a>
                 </div>

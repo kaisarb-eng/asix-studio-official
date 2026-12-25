@@ -1,5 +1,5 @@
 // =============================================================================
-// ASIX STUDIO OFFICIAL — Inisialisasi Firebase Auth & Cloud Firestore
+// ASIX STUDIO OFFICIAL — Inisialisasi Firebase Auth & Cloud Firestore (Tahap 2A)
 // =============================================================================
 
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js";
@@ -18,6 +18,7 @@ import {
   getDocs,
   setDoc,
   updateDoc,
+  deleteDoc,
   query,
   where,
   serverTimestamp
@@ -150,6 +151,179 @@ export async function fetchPublicCollection(colName, filterField = null, filterV
   }
 }
 
+// =============================================================================
+// CRUD SUPER ADMIN — MEMBERS (1 PINTU)
+// =============================================================================
+
+export async function fetchAllMembers() {
+  const snap = await getDocs(collection(db, "members"));
+  return snap.docs
+    .map((d) => ({ id: d.id, ...d.data() }))
+    .sort((a, b) => {
+      if (a.role === "super_admin" && b.role !== "super_admin") return -1;
+      if (b.role === "super_admin" && a.role !== "super_admin") return 1;
+      return String(a.member_id || a.email || "").localeCompare(String(b.member_id || b.email || ""));
+    });
+}
+
+export async function saveMemberDoc(emailId, data, isNew = false) {
+  const normalized = String(emailId || "").trim().toLowerCase();
+  if (!normalized) throw new Error("Alamat Gmail wajib diisi.");
+
+  const payload = {
+    member_id: data.member_id,
+    nama: data.nama,
+    email: normalized,
+    whatsapp: data.whatsapp || "",
+    role: data.role === "super_admin" ? "super_admin" : "member",
+    status: data.status === "nonaktif" ? "nonaktif" : "aktif",
+    modul_ids: Array.isArray(data.modul_ids) ? data.modul_ids : [],
+    updated_at: serverTimestamp()
+  };
+
+  if (isNew) {
+    payload.created_at = serverTimestamp();
+  }
+
+  await setDoc(doc(db, "members", normalized), payload, { merge: true });
+}
+
+export async function deleteMemberDoc(emailId) {
+  const normalized = String(emailId || "").trim().toLowerCase();
+  if (!normalized) return;
+  await deleteDoc(doc(db, "members", normalized));
+}
+
+// =============================================================================
+// CRUD SUPER ADMIN — MODULS & MATERIS (ASIX ACADEMY)
+// =============================================================================
+
+export async function fetchAllModuls() {
+  const snap = await getDocs(collection(db, "moduls"));
+  return snap.docs
+    .map((d) => ({ id: d.id, ...d.data() }))
+    .sort((a, b) => (Number(a.urutan) || 999) - (Number(b.urutan) || 999));
+}
+
+export async function saveModulDoc(modulId, data, isNew = false) {
+  const payload = {
+    nama_modul: data.nama_modul,
+    deskripsi: data.deskripsi || "",
+    preview_text: data.preview_text || "",
+    cover_url: data.cover_url || "",
+    harga_normal: Number(data.harga_normal) || 0,
+    harga_promo: Number(data.harga_promo) || 0,
+    checkout_url: data.checkout_url || "",
+    urutan: Number(data.urutan) || 1,
+    status: data.status === "nonaktif" ? "nonaktif" : "aktif",
+    updated_at: serverTimestamp()
+  };
+
+  if (isNew) {
+    payload.created_at = serverTimestamp();
+    payload.curriculum_summary = [];
+    payload.total_materi = 0;
+    payload.preview_count = 0;
+  }
+
+  await setDoc(doc(db, "moduls", modulId), payload, { merge: true });
+}
+
+export async function deleteModulWithMateris(modulId) {
+  const materis = await fetchMaterisByModul(modulId);
+  await Promise.all(materis.map((m) => deleteDoc(doc(db, "materis", m.id))));
+  await deleteDoc(doc(db, "moduls", modulId));
+}
+
+export async function fetchAllMateris() {
+  const snap = await getDocs(collection(db, "materis"));
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+}
+
+export async function fetchMaterisByModul(modulId) {
+  const q = query(collection(db, "materis"), where("modul_id", "==", modulId));
+  const snap = await getDocs(q);
+  return snap.docs
+    .map((d) => ({ id: d.id, ...d.data() }))
+    .sort((a, b) => (Number(a.urutan) || 999) - (Number(b.urutan) || 999));
+}
+
+/**
+ * Menyinkronkan ringkasan kurikulum publik (TANPA URL & deskripsi privat) ke dokumen modul
+ * agar pengunjung publik tetap melihat daftar bab & judul terkunci sambil menjaga URL aman di Security Rules.
+ */
+export async function syncModulCurriculumSummary(modulId) {
+  if (!modulId) return;
+  const materis = await fetchMaterisByModul(modulId);
+  const activeMateris = materis.filter((m) => m.status !== "nonaktif");
+
+  const summary = activeMateris.map((m) => ({
+    id: m.id,
+    bagian: m.bagian || "Bab Utama",
+    judul: m.judul || "Tanpa Judul",
+    tipe: m.tipe || "video",
+    urutan: Number(m.urutan) || 1,
+    is_preview: Boolean(m.is_preview),
+    created_ms: typeof m.created_at?.toMillis === "function" ? m.created_at.toMillis() : Date.now()
+  }));
+
+  await setDoc(
+    doc(db, "moduls", modulId),
+    {
+      curriculum_summary: summary,
+      total_materi: activeMateris.length,
+      preview_count: activeMateris.filter((m) => m.is_preview).length,
+      updated_at: serverTimestamp()
+    },
+    { merge: true }
+  );
+}
+
+export async function saveMateriDoc(materiId, data, isNew = false) {
+  const payload = {
+    modul_id: data.modul_id,
+    bagian: data.bagian || "Bab 1: Pengenalan",
+    judul: data.judul,
+    tipe: data.tipe || "video",
+    url: data.url || "",
+    deskripsi: data.deskripsi || "",
+    urutan: Number(data.urutan) || 1,
+    is_preview: Boolean(data.is_preview),
+    status: data.status === "nonaktif" ? "nonaktif" : "aktif",
+    updated_at: serverTimestamp()
+  };
+
+  if (isNew) {
+    payload.created_at = serverTimestamp();
+  }
+
+  await setDoc(doc(db, "materis", materiId), payload, { merge: true });
+  await syncModulCurriculumSummary(data.modul_id);
+}
+
+export async function deleteMateriDoc(materiId, modulId) {
+  await deleteDoc(doc(db, "materis", materiId));
+  if (modulId) {
+    await syncModulCurriculumSummary(modulId);
+  }
+}
+
+export async function swapSortOrder(colName, itemA, itemB, modulIdForSync = null) {
+  const orderA = Number(itemA.urutan) || 1;
+  const orderB = Number(itemB.urutan) || 2;
+  const newOrderA = orderB === orderA ? orderA + 1 : orderB;
+  const newOrderB = orderA;
+
+  await Promise.all([
+    updateDoc(doc(db, colName, itemA.id), { urutan: newOrderA, updated_at: serverTimestamp() }),
+    updateDoc(doc(db, colName, itemB.id), { urutan: newOrderB, updated_at: serverTimestamp() })
+  ]);
+
+  if (colName === "materis" && modulIdForSync) {
+    await syncModulCurriculumSummary(modulIdForSync);
+  }
+}
+
 export {
   collection,
   doc,
@@ -157,6 +331,7 @@ export {
   getDocs,
   setDoc,
   updateDoc,
+  deleteDoc,
   query,
   where,
   serverTimestamp,

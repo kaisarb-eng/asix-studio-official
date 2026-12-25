@@ -1,29 +1,1262 @@
 // =============================================================================
-// ASIX STUDIO OFFICIAL — Panel Super Admin (Tahap 1: Pengaturan Tema, Hero,
-// Video Promo, Running Text & Logo LIVE ke Firestore; Tab lain aktif di Tahap 2-5)
+// ASIX STUDIO OFFICIAL — Panel Super Admin (Tahap 2A)
+// Aktif Penuh: Dashboard Ringkas, Kelola Member (1 Pintu), Kelola Asix Academy
+// (CRUD Modul & Materi + Upload Cover Cloudinary + Auto Sync Kurikulum),
+// serta Pengaturan Website & Tema.
 // =============================================================================
 
 import { THEME_PRESETS } from "./config.js";
 import { getSiteSettings, applySiteTheme } from "./theme.js";
-import { isSuperAdmin, triggerGoogleLogin } from "./auth.js";
-import { saveSiteSettings, fetchPublicCollection } from "./firebase.js";
+import { isSuperAdmin, getAuthState, triggerGoogleLogin } from "./auth.js";
+import {
+  saveSiteSettings,
+  fetchPublicCollection,
+  fetchAllMembers,
+  saveMemberDoc,
+  deleteMemberDoc,
+  fetchAllModuls,
+  saveModulDoc,
+  deleteModulWithMateris,
+  fetchAllMateris,
+  fetchMaterisByModul,
+  saveMateriDoc,
+  deleteMateriDoc,
+  swapSortOrder
+} from "./firebase.js";
 import { uploadImageToStorage } from "./storage.js";
-import { escapeHtml, showToast, formatBytes } from "./utils.js";
+import {
+  escapeHtml,
+  showToast,
+  formatBytes,
+  formatRupiah,
+  formatDateShort,
+  generateNextCode,
+  buildWaLink,
+  openModal,
+  closeModal
+} from "./utils.js";
 
-let activeAdminTab = "settings";
+const MATERI_TIPE_META = {
+  video: { label: "Video YouTube", icon: "🎬", placeholder: "https://www.youtube.com/watch?v=..." },
+  drive: { label: "Google Drive Preview", icon: "📁", placeholder: "https://drive.google.com/file/d/.../view" },
+  file: { label: "File Unduhan", icon: "📥", placeholder: "https://drive.google.com/uc?export=download&id=... atau link ZIP/PDF" },
+  link: { label: "Link / Tools Interaktif", icon: "🔗", placeholder: "https://..." },
+  teks: { label: "Teks / Artikel", icon: "📝", placeholder: "(Opsional) Link referensi tambahan" }
+};
 
-function renderSettingsTab(settings) {
+// State lokal Admin Panel
+const adminState = {
+  activeTab: "dashboard",
+  // Cache data Tahap 2A
+  members: [],
+  moduls: [],
+  materis: [],
+  // Filter Member
+  memberSearch: "",
+  memberStatusFilter: "semua",
+  memberRoleFilter: "semua",
+  // Academy Sub-View: null = daftar modul, string modulId = kelola materi modul tsb
+  selectedModulId: null,
+  modulSearch: "",
+  modulStatusFilter: "semua"
+};
+
+let currentMountEl = null;
+
+// =============================================================================
+// RENDER SHELL UTAMA PANEL SUPER ADMIN
+// =============================================================================
+
+export async function renderAdminPage(mountEl) {
+  currentMountEl = mountEl;
+
+  if (!isSuperAdmin()) {
+    mountEl.innerHTML = `
+      <section class="stage-placeholder-page">
+        <div class="container">
+          <div class="stage-card">
+            <span class="eyebrow-pill">🔒 Area Super Admin</span>
+            <h1>Akses Terbatas</h1>
+            <p>Halaman ini hanya dapat dibuka oleh akun Google dengan role <code>super_admin</code> yang terdaftar di koleksi <code>members</code>.</p>
+            <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
+              <a href="#/" class="btn btn-secondary">← Kembali ke Home</a>
+              <button id="btnAdminLoginNow" class="btn btn-primary" type="button">Masuk dengan Google</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    `;
+    document.getElementById("btnAdminLoginNow")?.addEventListener("click", async () => {
+      const member = await triggerGoogleLogin();
+      if (member && member.role === "super_admin") {
+        renderAdminPage(mountEl);
+      }
+    });
+    return;
+  }
+
+  const tabs = [
+    { key: "dashboard", label: "📊 Dashboard" },
+    { key: "members", label: "👥 Kelola Member" },
+    { key: "academy", label: "🎓 Asix Academy" },
+    { key: "store", label: "🛒 Store & Kasir POS" },
+    { key: "content", label: "📚 Konten & Testimoni" },
+    { key: "settings", label: "⚙️ Pengaturan & Tema" }
+  ];
+
+  mountEl.innerHTML = `
+    <section class="admin-wrap">
+      <div class="container">
+        <div class="admin-layout">
+          <aside class="admin-sidebar" aria-label="Menu Super Admin">
+            <div class="admin-sidebar-title">🔒 Super Admin</div>
+            ${tabs
+              .map((tab) => `
+                <button type="button" class="admin-nav-btn ${adminState.activeTab === tab.key ? "active" : ""}" data-tab="${tab.key}">
+                  <span>${tab.label}</span>
+                </button>
+              `)
+              .join("")}
+          </aside>
+          <div class="admin-panel" id="adminPanelBody">
+            <div class="page-loading" style="min-height:240px;">
+              <div class="spinner"></div>
+              <p>Memuat data panel admin...</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  `;
+
+  document.querySelectorAll(".admin-nav-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      adminState.activeTab = btn.dataset.tab;
+      if (adminState.activeTab !== "academy") {
+        adminState.selectedModulId = null;
+      }
+      renderAdminPage(mountEl);
+    });
+  });
+
+  await renderActiveTabBody();
+}
+
+async function renderActiveTabBody() {
+  const panelEl = document.getElementById("adminPanelBody");
+  if (!panelEl) return;
+
+  try {
+    if (adminState.activeTab === "dashboard") {
+      await renderDashboardTab(panelEl);
+    } else if (adminState.activeTab === "members") {
+      await renderMembersTab(panelEl);
+    } else if (adminState.activeTab === "academy") {
+      await renderAcademyTab(panelEl);
+    } else if (adminState.activeTab === "settings") {
+      renderSettingsTab(panelEl, getSiteSettings());
+    } else if (adminState.activeTab === "store") {
+      renderUpcomingTab(
+        panelEl,
+        "Kelola Asix Store & Kasir POS",
+        "Aktif di Tahap 4 & 5",
+        "Kelola katalog produk digital, verifikasi pesanan online, input transaksi Kasir/POS manual, dan cetak struk 58mm / invoice A4."
+      );
+    } else {
+      renderUpcomingTab(
+        panelEl,
+        "Kelola Konten, Testimoni & FAQ",
+        "Aktif di Tahap 3 & 5",
+        "CRUD Asix Library, Asix Today, dan Asix Tools dengan saklar Publik vs Khusus Member, moderasi testimoni member, dan pengelolaan FAQ."
+      );
+    }
+  } catch (err) {
+    console.error("Admin render error:", err);
+    panelEl.innerHTML = `
+      <div class="empty-state-box">
+        <strong>Gagal memuat data</strong>
+        <p>${escapeHtml(err.message)}</p>
+        <button type="button" class="btn btn-secondary btn-sm" id="btnRetryAdminTab">Coba Muat Ulang</button>
+      </div>
+    `;
+    document.getElementById("btnRetryAdminTab")?.addEventListener("click", () => renderActiveTabBody());
+  }
+}
+
+function renderUpcomingTab(panelEl, title, stageLabel, desc) {
+  panelEl.innerHTML = `
+    <span class="eyebrow-pill">${escapeHtml(stageLabel)}</span>
+    <h2 style="margin-top:12px;">${escapeHtml(title)}</h2>
+    <p class="admin-sub">${escapeHtml(desc)}</p>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+      <button type="button" class="btn btn-primary btn-sm" data-jump-tab="academy">🎓 Buka Asix Academy</button>
+      <button type="button" class="btn btn-secondary btn-sm" data-jump-tab="members">👥 Buka Kelola Member</button>
+      <button type="button" class="btn btn-ghost btn-sm" data-jump-tab="settings">⚙️ Pengaturan Website</button>
+    </div>
+  `;
+  panelEl.querySelectorAll("[data-jump-tab]").forEach((b) => {
+    b.addEventListener("click", () => {
+      adminState.activeTab = b.dataset.jumpTab;
+      renderAdminPage(currentMountEl);
+    });
+  });
+}
+
+// =============================================================================
+// TAB 1: DASHBOARD RINGKAS (LIVE STATS)
+// =============================================================================
+
+async function renderDashboardTab(panelEl) {
+  const [members, moduls, materis, products, testimonials, faqs] = await Promise.all([
+    fetchAllMembers(),
+    fetchAllModuls(),
+    fetchAllMateris(),
+    fetchPublicCollection("products"),
+    fetchPublicCollection("testimonials", "status", "terbit"),
+    fetchPublicCollection("faqs")
+  ]);
+
+  adminState.members = members;
+  adminState.moduls = moduls;
+
+  const activeMembers = members.filter((m) => m.status === "aktif").length;
+  const activeModuls = moduls.filter((m) => m.status !== "nonaktif").length;
+  const activeMateris = materis.filter((m) => m.status !== "nonaktif").length;
+
+  panelEl.innerHTML = `
+    <div class="admin-header-row">
+      <div>
+        <h2>Dashboard Super Admin</h2>
+        <p class="admin-sub" style="margin-bottom:0;">Ringkasan real-time database Cloud Firestore ASIX STUDIO Official.</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-primary btn-sm" id="btnQuickAddMember">+ Tambah Member</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="btnQuickAddModul">+ Tambah Modul</button>
+      </div>
+    </div>
+
+    <div class="admin-stats-grid">
+      <div class="stat-box"><small>Member Aktif</small><strong>${activeMembers}</strong></div>
+      <div class="stat-box"><small>Modul Aktif</small><strong>${activeModuls}</strong></div>
+      <div class="stat-box"><small>Total Materi</small><strong>${activeMateris}</strong></div>
+      <div class="stat-box"><small>Produk Store</small><strong>${products.length}</strong></div>
+      <div class="stat-box"><small>Testimoni Terbit</small><strong>${testimonials.length}</strong></div>
+      <div class="stat-box"><small>FAQ Aktif</small><strong>${faqs.length}</strong></div>
+    </div>
+
+    <div class="form-section">
+      <h3>Status Eksekusi Proyek (Tahap 2A Aktif)</h3>
+      <p style="margin:0;color:var(--text-soft);font-size:14px;line-height:1.7;">
+        ✅ <strong>Tab Kelola Member (1 Pintu):</strong> Tambah/edit Gmail member, status aktif/nonaktif, dan centang akses modul langsung dalam 1 modal.<br/>
+        ✅ <strong>Tab Asix Academy:</strong> CRUD Modul (upload cover Cloudinary, harga coret/promo, urutan ↑↓) + CRUD Materi per Bab (Video YouTube, Drive, File, Link, Teks, saklar Preview Publik).<br/>
+        ✅ <strong>Tab Pengaturan &amp; Tema:</strong> Custom warna auto-kontras, 3 Preset Hero, Video Promo YouTube, Running Text, dan Logo.<br/>
+        🚀 <strong>Langkah Berikutnya (Tahap 2B):</strong> Mengaktifkan halaman publik &amp; ruang belajar member di menu <code>Asix Academy</code> lengkap dengan pemutar materi &amp; checklist progress real-time.
+      </p>
+    </div>
+  `;
+
+  document.getElementById("btnQuickAddMember")?.addEventListener("click", () => {
+    adminState.activeTab = "members";
+    renderAdminPage(currentMountEl).then(() => openMemberModal(null));
+  });
+
+  document.getElementById("btnQuickAddModul")?.addEventListener("click", () => {
+    adminState.activeTab = "academy";
+    adminState.selectedModulId = null;
+    renderAdminPage(currentMountEl).then(() => openModulModal(null));
+  });
+}
+
+// =============================================================================
+// TAB 2: KELOLA MEMBER (1 PINTU)
+// =============================================================================
+
+async function renderMembersTab(panelEl) {
+  const [members, moduls] = await Promise.all([fetchAllMembers(), fetchAllModuls()]);
+  adminState.members = members;
+  adminState.moduls = moduls;
+
+  panelEl.innerHTML = `
+    <div class="admin-header-row">
+      <div>
+        <h2>Kelola Member (1 Pintu)</h2>
+        <p class="admin-sub" style="margin-bottom:0;">Tambah akun Gmail member dan atur centang akses modul langsung di 1 modal tunggal.</p>
+      </div>
+      <button type="button" class="btn btn-primary btn-sm" id="btnAddMember">+ Tambah Member</button>
+    </div>
+
+    <div class="admin-toolbar">
+      <input id="inpMemberSearch" class="admin-search" type="search" placeholder="Cari nama, Gmail, WA, atau ID Member..." value="${escapeHtml(adminState.memberSearch)}" />
+      <select id="selMemberStatus" class="admin-filter-select">
+        <option value="semua" ${adminState.memberStatusFilter === "semua" ? "selected" : ""}>Semua Status</option>
+        <option value="aktif" ${adminState.memberStatusFilter === "aktif" ? "selected" : ""}>Aktif</option>
+        <option value="nonaktif" ${adminState.memberStatusFilter === "nonaktif" ? "selected" : ""}>Nonaktif</option>
+      </select>
+      <select id="selMemberRole" class="admin-filter-select">
+        <option value="semua" ${adminState.memberRoleFilter === "semua" ? "selected" : ""}>Semua Peran</option>
+        <option value="member" ${adminState.memberRoleFilter === "member" ? "selected" : ""}>Member</option>
+        <option value="super_admin" ${adminState.memberRoleFilter === "super_admin" ? "selected" : ""}>Super Admin</option>
+      </select>
+    </div>
+
+    <div id="memberListContainer" class="admin-list"></div>
+  `;
+
+  document.getElementById("btnAddMember")?.addEventListener("click", () => openMemberModal(null));
+
+  document.getElementById("inpMemberSearch")?.addEventListener("input", (e) => {
+    adminState.memberSearch = e.target.value;
+    paintMemberList();
+  });
+  document.getElementById("selMemberStatus")?.addEventListener("change", (e) => {
+    adminState.memberStatusFilter = e.target.value;
+    paintMemberList();
+  });
+  document.getElementById("selMemberRole")?.addEventListener("change", (e) => {
+    adminState.memberRoleFilter = e.target.value;
+    paintMemberList();
+  });
+
+  paintMemberList();
+}
+
+function paintMemberList() {
+  const box = document.getElementById("memberListContainer");
+  if (!box) return;
+
+  const myEmail = (getAuthState().member?.email || "").toLowerCase();
+  const q = adminState.memberSearch.trim().toLowerCase();
+  const modulMap = new Map(adminState.moduls.map((m) => [m.id, m.nama_modul]));
+
+  const filtered = adminState.members.filter((m) => {
+    if (adminState.memberStatusFilter !== "semua" && m.status !== adminState.memberStatusFilter) return false;
+    if (adminState.memberRoleFilter !== "semua" && m.role !== adminState.memberRoleFilter) return false;
+    if (!q) return true;
+    const hay = `${m.member_id || ""} ${m.nama || ""} ${m.email || ""} ${m.whatsapp || ""}`.toLowerCase();
+    return hay.includes(q);
+  });
+
+  if (filtered.length === 0) {
+    box.innerHTML = `
+      <div class="empty-state-box">
+        <strong>Belum ada data member yang cocok</strong>
+        <p>Klik tombol <strong>+ Tambah Member</strong> untuk mendaftarkan Gmail member baru.</p>
+      </div>
+    `;
+    return;
+  }
+
+  box.innerHTML = filtered
+    .map((m) => {
+      const isSelf = (m.email || m.id || "").toLowerCase() === myEmail;
+      const ownedIds = Array.isArray(m.modul_ids) ? m.modul_ids : [];
+      const ownedNames = ownedIds.map((id) => modulMap.get(id) || id);
+      const modulLabel = m.role === "super_admin"
+        ? "Akses Penuh (Semua Modul)"
+        : ownedIds.length > 0
+          ? `${ownedIds.length} Modul (${ownedNames.slice(0, 2).join(", ")}${ownedNames.length > 2 ? ", ..." : ""})`
+          : "0 Modul dibuka";
+
+      const waHref = m.whatsapp
+        ? buildWaLink(
+            m.whatsapp,
+            `Halo ${m.nama || "Teman Asix"}, akun Member Asix Anda (${m.email}) sudah aktif! Silakan login di https://asix-studio-official.vercel.app menggunakan tombol Masuk dengan Google.`
+          )
+        : "";
+
+      return `
+        <article class="admin-item-card">
+          <div class="admin-item-info">
+            <div class="admin-item-title-row">
+              <span class="code-chip">${escapeHtml(m.member_id || "MBR")}</span>
+              <strong>${escapeHtml(m.nama || "Tanpa Nama")}</strong>
+              <span class="pill-status ${m.status === "aktif" ? "pill-aktif" : "pill-nonaktif"}">
+                ${m.status === "aktif" ? "● Aktif" : "● Nonaktif"}
+              </span>
+              ${m.role === "super_admin" ? `<span class="pill-status pill-admin">🔒 Super Admin</span>` : ""}
+              ${isSelf ? `<span class="code-chip">Akun Anda</span>` : ""}
+            </div>
+            <div class="admin-meta-row">
+              <span>📧 ${escapeHtml(m.email || m.id)}</span>
+              <span>📱 ${escapeHtml(m.whatsapp || "—")}</span>
+              <span>🎓 ${escapeHtml(modulLabel)}</span>
+              <span>🕒 Login terakhir: ${escapeHtml(formatDateShort(m.last_login))}</span>
+            </div>
+          </div>
+          <div class="admin-item-actions">
+            ${waHref ? `<a href="${escapeHtml(waHref)}" target="_blank" rel="noopener noreferrer" class="btn btn-ghost btn-xs" title="Kirim info login ke WA">💬 WA</a>` : ""}
+            <button type="button" class="btn btn-secondary btn-xs" data-edit-member="${escapeHtml(m.id)}">✏️ Edit &amp; Modul</button>
+            ${
+              isSelf
+                ? ""
+                : `<button type="button" class="btn btn-danger btn-xs" data-del-member="${escapeHtml(m.id)}">🗑️</button>`
+            }
+          </div>
+        </article>
+      `;
+    })
+    .join("");
+
+  box.querySelectorAll("[data-edit-member]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = adminState.members.find((m) => m.id === btn.dataset.editMember);
+      if (target) openMemberModal(target);
+    });
+  });
+
+  box.querySelectorAll("[data-del-member]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = adminState.members.find((m) => m.id === btn.dataset.delMember);
+      if (target) confirmDeleteMember(target);
+    });
+  });
+}
+
+function openMemberModal(existingMember = null) {
+  const isEdit = Boolean(existingMember);
+  const myEmail = (getAuthState().member?.email || "").toLowerCase();
+  const isSelf = isEdit && (existingMember.email || existingMember.id || "").toLowerCase() === myEmail;
+
+  const autoId = isEdit
+    ? (existingMember.member_id || generateNextCode(adminState.members.map((m) => m.member_id), "MBR-", 4))
+    : generateNextCode(adminState.members.map((m) => m.member_id), "MBR-", 4);
+
+  const selectedModuls = new Set(Array.isArray(existingMember?.modul_ids) ? existingMember.modul_ids : []);
+
+  const modulChecklistHtml = adminState.moduls.length === 0
+    ? `<p class="field-hint" style="margin:0;">Belum ada modul di Asix Academy. Buat modul dulu di tab <strong>Asix Academy</strong> agar muncul di daftar centang ini.</p>`
+    : `
+      <div class="modul-checklist-grid" id="memberModulChecklist">
+        ${adminState.moduls
+          .map((mod) => `
+            <label class="modul-check-item">
+              <input type="checkbox" name="member_modul_ids" value="${escapeHtml(mod.id)}" ${selectedModuls.has(mod.id) ? "checked" : ""} />
+              <span>
+                <strong>${escapeHtml(mod.nama_modul)}</strong>
+                <small>${escapeHtml(mod.id)} • ${mod.status === "nonaktif" ? "Nonaktif" : "Aktif"}</small>
+              </span>
+            </label>
+          `)
+          .join("")}
+      </div>
+    `;
+
+  openModal({
+    title: isEdit ? `Edit Member — ${existingMember.nama || existingMember.email}` : "Tambah Member Baru (1 Pintu)",
+    size: "lg",
+    bodyHtml: `
+      <form id="formMemberModal">
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="mFieldId">ID Member (Otomatis)</label>
+            <input id="mFieldId" type="text" value="${escapeHtml(autoId)}" readonly />
+          </div>
+          <div class="field">
+            <label for="mFieldNama">Nama Lengkap *</label>
+            <input id="mFieldNama" type="text" placeholder="Contoh: Budi Santoso" value="${escapeHtml(existingMember?.nama || "")}" required />
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="mFieldEmail">Email Gmail (ID Login Google) *</label>
+            <input id="mFieldEmail" type="email" placeholder="contoh@gmail.com" value="${escapeHtml(existingMember?.email || existingMember?.id || "")}" ${isEdit ? "readonly" : "required"} />
+            <span class="field-hint">${isEdit ? "Email adalah ID dokumen login; jika ganti email, tambah member baru." : "Wajib Gmail aktif yang dipakai member saat klik Masuk dengan Google."}</span>
+          </div>
+          <div class="field">
+            <label for="mFieldWa">No. WhatsApp</label>
+            <input id="mFieldWa" type="text" placeholder="0812-3456-7890" value="${escapeHtml(existingMember?.whatsapp || "")}" />
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="mFieldStatus">Status Akses</label>
+            <select id="mFieldStatus" ${isSelf ? "disabled" : ""}>
+              <option value="aktif" ${(existingMember?.status || "aktif") === "aktif" ? "selected" : ""}>Aktif (Bisa Login)</option>
+              <option value="nonaktif" ${existingMember?.status === "nonaktif" ? "selected" : ""}>Nonaktif (Diblokir Login)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="mFieldRole">Peran Akun</label>
+            <select id="mFieldRole" ${isSelf ? "disabled" : ""}>
+              <option value="member" ${(existingMember?.role || "member") === "member" ? "selected" : ""}>Member</option>
+              <option value="super_admin" ${existingMember?.role === "super_admin" ? "selected" : ""}>Super Admin</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field" style="margin-bottom:0;">
+          <div class="modul-checklist-box">
+            <div class="modul-checklist-head">
+              <strong style="font-size:13.5px;">🎓 Akses Modul yang Dibuka</strong>
+              ${
+                adminState.moduls.length > 0
+                  ? `<div style="display:flex;gap:6px;">
+                       <button type="button" class="btn btn-ghost btn-xs" id="btnCheckAllModuls">Pilih Semua</button>
+                       <button type="button" class="btn btn-ghost btn-xs" id="btnUncheckAllModuls">Kosongkan</button>
+                     </div>`
+                  : ""
+              }
+            </div>
+            ${modulChecklistHtml}
+          </div>
+        </div>
+      </form>
+    `,
+    footerHtml: `
+      <button type="button" class="btn btn-ghost btn-sm" id="btnCancelMemberModal">Batal</button>
+      <button type="submit" form="formMemberModal" class="btn btn-primary btn-sm" id="btnSaveMemberModal">💾 Simpan Data Member</button>
+    `
+  });
+
+  document.getElementById("btnCancelMemberModal")?.addEventListener("click", closeModal);
+
+  document.getElementById("btnCheckAllModuls")?.addEventListener("click", () => {
+    document.querySelectorAll('input[name="member_modul_ids"]').forEach((cb) => { cb.checked = true; });
+  });
+  document.getElementById("btnUncheckAllModuls")?.addEventListener("click", () => {
+    document.querySelectorAll('input[name="member_modul_ids"]').forEach((cb) => { cb.checked = false; });
+  });
+
+  document.getElementById("formMemberModal")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const emailRaw = document.getElementById("mFieldEmail").value.trim().toLowerCase();
+    const nama = document.getElementById("mFieldNama").value.trim();
+
+    if (!emailRaw || !emailRaw.includes("@")) {
+      showToast("Masukkan alamat email Gmail yang valid.", "error");
+      return;
+    }
+
+    if (!isEdit && adminState.members.some((m) => (m.id || "").toLowerCase() === emailRaw)) {
+      showToast("Email tersebut sudah terdaftar! Gunakan tombol Edit pada baris member tersebut.", "error");
+      return;
+    }
+
+    const checkedModuls = Array.from(document.querySelectorAll('input[name="member_modul_ids"]:checked'))
+      .map((cb) => cb.value);
+
+    const btn = document.getElementById("btnSaveMemberModal");
+    btn.disabled = true;
+    btn.textContent = "Menyimpan...";
+
+    try {
+      await saveMemberDoc(
+        emailRaw,
+        {
+          member_id: document.getElementById("mFieldId").value.trim(),
+          nama,
+          whatsapp: document.getElementById("mFieldWa").value.trim(),
+          status: isSelf ? "aktif" : document.getElementById("mFieldStatus").value,
+          role: isSelf ? "super_admin" : document.getElementById("mFieldRole").value,
+          modul_ids: checkedModuls
+        },
+        !isEdit
+      );
+      closeModal();
+      showToast(isEdit ? `Data member ${nama} berhasil diperbarui!` : `Member baru ${nama} berhasil ditambahkan!`, "success");
+      await renderActiveTabBody();
+    } catch (err) {
+      showToast(`Gagal menyimpan member: ${err.message}`, "error");
+      btn.disabled = false;
+      btn.textContent = "💾 Simpan Data Member";
+    }
+  });
+}
+
+function confirmDeleteMember(member) {
+  openModal({
+    title: "Hapus Akun Member?",
+    bodyHtml: `
+      <p style="margin:0;color:var(--text-soft);font-size:14px;">
+        Anda yakin ingin menghapus <strong>${escapeHtml(member.nama)}</strong> (<code>${escapeHtml(member.email || member.id)}</code>)?<br/>
+        Email ini tidak akan bisa login lagi sampai didaftarkan ulang.
+      </p>
+    `,
+    footerHtml: `
+      <button type="button" class="btn btn-ghost btn-sm" id="btnCancelDelM">Batal</button>
+      <button type="button" class="btn btn-danger btn-sm" id="btnConfirmDelM">🗑️ Ya, Hapus Member</button>
+    `
+  });
+
+  document.getElementById("btnCancelDelM")?.addEventListener("click", closeModal);
+  document.getElementById("btnConfirmDelM")?.addEventListener("click", async () => {
+    const btn = document.getElementById("btnConfirmDelM");
+    btn.disabled = true;
+    btn.textContent = "Menghapus...";
+    try {
+      await deleteMemberDoc(member.id);
+      closeModal();
+      showToast(`Member ${member.nama} berhasil dihapus.`, "success");
+      await renderActiveTabBody();
+    } catch (err) {
+      showToast(`Gagal menghapus: ${err.message}`, "error");
+      btn.disabled = false;
+    }
+  });
+}
+
+// =============================================================================
+// TAB 3: KELOLA ASIX ACADEMY (CRUD MODUL + CRUD MATERI PER BAB)
+// =============================================================================
+
+async function renderAcademyTab(panelEl) {
+  const moduls = await fetchAllModuls();
+  adminState.moduls = moduls;
+
+  if (adminState.selectedModulId) {
+    const targetModul = moduls.find((m) => m.id === adminState.selectedModulId);
+    if (targetModul) {
+      await renderMateriManager(panelEl, targetModul);
+      return;
+    }
+    adminState.selectedModulId = null;
+  }
+
+  panelEl.innerHTML = `
+    <div class="admin-header-row">
+      <div>
+        <h2>Kelola Asix Academy (Modul &amp; Materi)</h2>
+        <p class="admin-sub" style="margin-bottom:0;">Buat modul belajar, upload cover langsung ke Cloudinary, lalu kelola materi per bab di setiap modul.</p>
+      </div>
+      <button type="button" class="btn btn-primary btn-sm" id="btnAddModul">+ Tambah Modul</button>
+    </div>
+
+    <div class="admin-toolbar">
+      <input id="inpModulSearch" class="admin-search" type="search" placeholder="Cari nama atau kode modul..." value="${escapeHtml(adminState.modulSearch)}" />
+      <select id="selModulStatus" class="admin-filter-select">
+        <option value="semua" ${adminState.modulStatusFilter === "semua" ? "selected" : ""}>Semua Status</option>
+        <option value="aktif" ${adminState.modulStatusFilter === "aktif" ? "selected" : ""}>Aktif</option>
+        <option value="nonaktif" ${adminState.modulStatusFilter === "nonaktif" ? "selected" : ""}>Nonaktif</option>
+      </select>
+    </div>
+
+    <div id="modulListContainer" class="admin-list"></div>
+  `;
+
+  document.getElementById("btnAddModul")?.addEventListener("click", () => openModulModal(null));
+  document.getElementById("inpModulSearch")?.addEventListener("input", (e) => {
+    adminState.modulSearch = e.target.value;
+    paintModulList();
+  });
+  document.getElementById("selModulStatus")?.addEventListener("change", (e) => {
+    adminState.modulStatusFilter = e.target.value;
+    paintModulList();
+  });
+
+  paintModulList();
+}
+
+function paintModulList() {
+  const box = document.getElementById("modulListContainer");
+  if (!box) return;
+
+  const q = adminState.modulSearch.trim().toLowerCase();
+  const filtered = adminState.moduls.filter((m) => {
+    if (adminState.modulStatusFilter !== "semua" && m.status !== adminState.modulStatusFilter) return false;
+    if (!q) return true;
+    return `${m.id} ${m.nama_modul || ""} ${m.deskripsi || ""}`.toLowerCase().includes(q);
+  });
+
+  if (filtered.length === 0) {
+    box.innerHTML = `
+      <div class="empty-state-box">
+        <strong>Belum ada modul Asix Academy</strong>
+        <p>Klik <strong>+ Tambah Modul</strong> untuk membuat modul pertama. Modul aktif akan langsung muncul di halaman Home &amp; Asix Academy.</p>
+      </div>
+    `;
+    return;
+  }
+
+  const canReorder = !q && adminState.modulStatusFilter === "semua";
+
+  box.innerHTML = filtered
+    .map((m, idx) => {
+      const hargaPromo = Number(m.harga_promo) || 0;
+      const hargaNormal = Number(m.harga_normal) || 0;
+      const priceText = hargaPromo > 0 && hargaNormal > hargaPromo
+        ? `${formatRupiah(hargaPromo)} (Normal ${formatRupiah(hargaNormal)})`
+        : hargaPromo > 0 || hargaNormal > 0
+          ? formatRupiah(hargaPromo || hargaNormal)
+          : "Gratis";
+
+      const totalMateri = Number(m.total_materi) || (Array.isArray(m.curriculum_summary) ? m.curriculum_summary.length : 0);
+      const previewCount = Number(m.preview_count) || 0;
+
+      return `
+        <article class="admin-item-card">
+          <div class="admin-item-main">
+            <div class="admin-item-thumb">
+              ${m.cover_url ? `<img src="${escapeHtml(m.cover_url)}" alt="${escapeHtml(m.nama_modul)}" loading="lazy" />` : "🎓"}
+            </div>
+            <div class="admin-item-info">
+              <div class="admin-item-title-row">
+                <span class="code-chip">#${Number(m.urutan) || idx + 1} • ${escapeHtml(m.id)}</span>
+                <strong>${escapeHtml(m.nama_modul)}</strong>
+                <span class="pill-status ${m.status === "nonaktif" ? "pill-nonaktif" : "pill-aktif"}">
+                  ${m.status === "nonaktif" ? "Nonaktif" : "Aktif"}
+                </span>
+              </div>
+              <div class="admin-meta-row">
+                <span>💰 ${escapeHtml(priceText)}</span>
+                <span>📚 ${totalMateri} Materi (${previewCount} Preview)</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="admin-item-actions">
+            ${
+              canReorder
+                ? `<div class="order-btns">
+                     <button type="button" class="order-btn" data-move-modul="up" data-idx="${idx}" ${idx === 0 ? "disabled" : ""} title="Geser Naik">↑</button>
+                     <button type="button" class="order-btn" data-move-modul="down" data-idx="${idx}" ${idx === filtered.length - 1 ? "disabled" : ""} title="Geser Turun">↓</button>
+                   </div>`
+                : ""
+            }
+            <button type="button" class="btn btn-primary btn-xs" data-open-materi="${escapeHtml(m.id)}">📚 Materi (${totalMateri})</button>
+            <button type="button" class="btn btn-secondary btn-xs" data-edit-modul="${escapeHtml(m.id)}">✏️</button>
+            <button type="button" class="btn btn-danger btn-xs" data-del-modul="${escapeHtml(m.id)}">🗑️</button>
+          </div>
+        </article>
+      `;
+    })
+    .join("");
+
+  box.querySelectorAll("[data-open-materi]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      adminState.selectedModulId = btn.dataset.openMateri;
+      renderActiveTabBody();
+    });
+  });
+
+  box.querySelectorAll("[data-edit-modul]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const mod = adminState.moduls.find((m) => m.id === btn.dataset.editModul);
+      if (mod) openModulModal(mod);
+    });
+  });
+
+  box.querySelectorAll("[data-del-modul]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const mod = adminState.moduls.find((m) => m.id === btn.dataset.delModul);
+      if (mod) confirmDeleteModul(mod);
+    });
+  });
+
+  box.querySelectorAll("[data-move-modul]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const idx = Number(btn.dataset.idx);
+      const dir = btn.dataset.moveModul;
+      const swapIdx = dir === "up" ? idx - 1 : idx + 1;
+      if (swapIdx < 0 || swapIdx >= filtered.length) return;
+      btn.disabled = true;
+      try {
+        await swapSortOrder("moduls", filtered[idx], filtered[swapIdx]);
+        showToast("Urutan modul diperbarui.", "success");
+        await renderActiveTabBody();
+      } catch (err) {
+        showToast(`Gagal ubah urutan: ${err.message}`, "error");
+      }
+    });
+  });
+}
+
+function openModulModal(existingModul = null) {
+  const isEdit = Boolean(existingModul);
+  const autoId = isEdit
+    ? existingModul.id
+    : generateNextCode(adminState.moduls.map((m) => m.id), "MOD-", 3);
+
+  const nextUrutan = isEdit
+    ? Number(existingModul.urutan) || 1
+    : adminState.moduls.reduce((max, m) => Math.max(max, Number(m.urutan) || 0), 0) + 1;
+
+  openModal({
+    title: isEdit ? `Edit Modul — ${existingModul.id}` : "Tambah Modul Baru",
+    size: "lg",
+    bodyHtml: `
+      <form id="formModulModal">
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="modId">Kode Modul (Otomatis)</label>
+            <input id="modId" type="text" value="${escapeHtml(autoId)}" readonly />
+          </div>
+          <div class="field">
+            <label for="modUrutan">Urutan Tampil</label>
+            <input id="modUrutan" type="number" min="1" value="${nextUrutan}" required />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="modNama">Nama Modul *</label>
+          <input id="modNama" type="text" placeholder="Contoh: Modul 1 — Fundamental AI & Konten Pendek" value="${escapeHtml(existingModul?.nama_modul || "")}" required />
+        </div>
+
+        <div class="field">
+          <label for="modDeskripsi">Deskripsi Singkat Modul</label>
+          <textarea id="modDeskripsi" placeholder="Jelaskan apa yang akan dikuasai Member Asix setelah menyelesaikan modul ini...">${escapeHtml(existingModul?.deskripsi || "")}</textarea>
+        </div>
+
+        <div class="field">
+          <label for="modPreviewText">Teks Highlight Preview (Opsional)</label>
+          <input id="modPreviewText" type="text" placeholder="Contoh: Termasuk 10+ video praktik, file template & akses grup" value="${escapeHtml(existingModul?.preview_text || "")}" />
+        </div>
+
+        <div class="field">
+          <label>Cover Modul (Upload langsung dari Galeri → Cloudinary)</label>
+          <div class="upload-inline">
+            <div class="cover-upload-preview" id="modCoverPreviewBox">
+              ${existingModul?.cover_url ? `<img src="${escapeHtml(existingModul.cover_url)}" alt="Cover" />` : "Belum ada cover"}
+            </div>
+            <div>
+              <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+                📤 Pilih Cover dari Galeri
+                <input id="inpModCoverFile" type="file" accept="image/*" style="display:none;" />
+              </label>
+              <input id="modCoverUrl" type="hidden" value="${escapeHtml(existingModul?.cover_url || "")}" />
+              <div id="modCoverStatus" class="field-hint" style="margin-top:6px;">Rasio disarankan 16:10 atau 16:9 (otomatis dikompres &lt; 200 KB).</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="modHargaNormal">Harga Normal / Coret (Rp)</label>
+            <input id="modHargaNormal" type="number" min="0" step="1000" value="${Number(existingModul?.harga_normal) || 0}" />
+          </div>
+          <div class="field">
+            <label for="modHargaPromo">Harga Promo / Jual (Rp)</label>
+            <input id="modHargaPromo" type="number" min="0" step="1000" value="${Number(existingModul?.harga_promo) || 0}" />
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="modCheckoutUrl">Link Checkout Eksternal (Opsional)</label>
+            <input id="modCheckoutUrl" type="url" placeholder="https://lynk.id/asix_studio/..." value="${escapeHtml(existingModul?.checkout_url || "")}" />
+          </div>
+          <div class="field">
+            <label for="modStatus">Status Modul</label>
+            <select id="modStatus">
+              <option value="aktif" ${(existingModul?.status || "aktif") === "aktif" ? "selected" : ""}>Aktif (Tampil di Katalog)</option>
+              <option value="nonaktif" ${existingModul?.status === "nonaktif" ? "selected" : ""}>Nonaktif (Sembunyi)</option>
+            </select>
+          </div>
+        </div>
+      </form>
+    `,
+    footerHtml: `
+      <button type="button" class="btn btn-ghost btn-sm" id="btnCancelModModal">Batal</button>
+      <button type="submit" form="formModulModal" class="btn btn-primary btn-sm" id="btnSaveModModal">💾 Simpan Modul</button>
+    `
+  });
+
+  document.getElementById("btnCancelModModal")?.addEventListener("click", closeModal);
+
+  document.getElementById("inpModCoverFile")?.addEventListener("change", async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const statusEl = document.getElementById("modCoverStatus");
+    const previewBox = document.getElementById("modCoverPreviewBox");
+    if (statusEl) statusEl.textContent = "Mengompres & mengunggah ke Cloudinary...";
+
+    try {
+      const res = await uploadImageToStorage(file);
+      document.getElementById("modCoverUrl").value = res.url;
+      if (previewBox) previewBox.innerHTML = `<img src="${escapeHtml(res.url)}" alt="Cover" />`;
+      if (statusEl) statusEl.textContent = `✓ Terunggah (${formatBytes(res.compressedBytes)}) — klik Simpan Modul.`;
+      showToast("Cover modul berhasil diunggah!", "success");
+    } catch (err) {
+      if (statusEl) statusEl.textContent = err.message;
+      showToast(err.message, "error");
+    } finally {
+      e.target.value = "";
+    }
+  });
+
+  document.getElementById("formModulModal")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const btn = document.getElementById("btnSaveModModal");
+    btn.disabled = true;
+    btn.textContent = "Menyimpan...";
+
+    try {
+      await saveModulDoc(
+        document.getElementById("modId").value.trim(),
+        {
+          nama_modul: document.getElementById("modNama").value.trim(),
+          deskripsi: document.getElementById("modDeskripsi").value.trim(),
+          preview_text: document.getElementById("modPreviewText").value.trim(),
+          cover_url: document.getElementById("modCoverUrl").value.trim(),
+          harga_normal: Number(document.getElementById("modHargaNormal").value) || 0,
+          harga_promo: Number(document.getElementById("modHargaPromo").value) || 0,
+          checkout_url: document.getElementById("modCheckoutUrl").value.trim(),
+          urutan: Number(document.getElementById("modUrutan").value) || 1,
+          status: document.getElementById("modStatus").value
+        },
+        !isEdit
+      );
+      closeModal();
+      showToast(isEdit ? "Modul berhasil diperbarui!" : "Modul baru berhasil dibuat!", "success");
+      await renderActiveTabBody();
+    } catch (err) {
+      showToast(`Gagal menyimpan modul: ${err.message}`, "error");
+      btn.disabled = false;
+      btn.textContent = "💾 Simpan Modul";
+    }
+  });
+}
+
+function confirmDeleteModul(modul) {
+  openModal({
+    title: `Hapus Modul ${modul.id}?`,
+    bodyHtml: `
+      <p style="margin:0;color:var(--text-soft);font-size:14px;">
+        Anda yakin ingin menghapus modul <strong>${escapeHtml(modul.nama_modul)}</strong> beserta <strong>seluruh materi di dalamnya</strong>?<br/>
+        Tindakan ini tidak dapat dibatalkan. (Jika hanya ingin menyembunyikan sementara, ubah Status ke <em>Nonaktif</em>.)
+      </p>
+    `,
+    footerHtml: `
+      <button type="button" class="btn btn-ghost btn-sm" id="btnCancelDelMod">Batal</button>
+      <button type="button" class="btn btn-danger btn-sm" id="btnConfirmDelMod">🗑️ Ya, Hapus Modul</button>
+    `
+  });
+
+  document.getElementById("btnCancelDelMod")?.addEventListener("click", closeModal);
+  document.getElementById("btnConfirmDelMod")?.addEventListener("click", async () => {
+    const btn = document.getElementById("btnConfirmDelMod");
+    btn.disabled = true;
+    btn.textContent = "Menghapus...";
+    try {
+      await deleteModulWithMateris(modul.id);
+      closeModal();
+      showToast(`Modul ${modul.nama_modul} berhasil dihapus.`, "success");
+      await renderActiveTabBody();
+    } catch (err) {
+      showToast(`Gagal menghapus modul: ${err.message}`, "error");
+      btn.disabled = false;
+    }
+  });
+}
+
+// =============================================================================
+// SUB-VIEW TAB 3: KELOLA MATERI PER MODUL & BAB
+// =============================================================================
+
+async function renderMateriManager(panelEl, modul) {
+  const materis = await fetchMaterisByModul(modul.id);
+  adminState.materis = materis;
+
+  const existingBabs = [...new Set(materis.map((m) => m.bagian).filter(Boolean))];
+
+  panelEl.innerHTML = `
+    <div class="materi-context-bar">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-secondary btn-xs" id="btnBackToModuls">← Daftar Modul</button>
+        <select id="selSwitchModul" class="admin-filter-select" aria-label="Pindah Modul">
+          ${adminState.moduls
+            .map((m) => `<option value="${escapeHtml(m.id)}" ${m.id === modul.id ? "selected" : ""}>${escapeHtml(m.id)} — ${escapeHtml(m.nama_modul)}</option>`)
+            .join("")}
+        </select>
+      </div>
+      <button type="button" class="btn btn-primary btn-sm" id="btnAddMateri">+ Tambah Materi</button>
+    </div>
+
+    <div class="admin-header-row" style="margin-bottom:14px;">
+      <div>
+        <h2>Kurikulum: ${escapeHtml(modul.nama_modul)}</h2>
+        <p class="admin-sub" style="margin-bottom:0;">Total ${materis.length} materi • ${materis.filter((m) => m.is_preview).length} materi ditandai Preview Publik.</p>
+      </div>
+    </div>
+
+    <div id="materiListContainer" class="admin-list"></div>
+  `;
+
+  document.getElementById("btnBackToModuls")?.addEventListener("click", () => {
+    adminState.selectedModulId = null;
+    renderActiveTabBody();
+  });
+
+  document.getElementById("selSwitchModul")?.addEventListener("change", (e) => {
+    adminState.selectedModulId = e.target.value;
+    renderActiveTabBody();
+  });
+
+  document.getElementById("btnAddMateri")?.addEventListener("click", () => {
+    openMateriModal(modul, null, existingBabs);
+  });
+
+  const box = document.getElementById("materiListContainer");
+  if (materis.length === 0) {
+    box.innerHTML = `
+      <div class="empty-state-box">
+        <strong>Belum ada materi di modul ini</strong>
+        <p>Klik <strong>+ Tambah Materi</strong> untuk mulai menyusun bab, video YouTube, file unduhan, atau artikel praktik.</p>
+      </div>
+    `;
+    return;
+  }
+
+  let lastBab = "";
+  box.innerHTML = materis
+    .map((mat, idx) => {
+      const meta = MATERI_TIPE_META[mat.tipe] || MATERI_TIPE_META.video;
+      const babHeader = mat.bagian !== lastBab
+        ? `<div class="bab-group-label">📂 ${escapeHtml(mat.bagian || "Bab Utama")}</div>`
+        : "";
+      lastBab = mat.bagian;
+
+      return `
+        ${babHeader}
+        <article class="admin-item-card">
+          <div class="admin-item-info">
+            <div class="admin-item-title-row">
+              <span class="code-chip">#${Number(mat.urutan) || idx + 1} • ${escapeHtml(mat.id)}</span>
+              <strong>${meta.icon} ${escapeHtml(mat.judul)}</strong>
+              <span class="pill-status ${mat.is_preview ? "pill-preview" : "pill-locked"}">
+                ${mat.is_preview ? "🌐 Preview Publik" : "🔒 Khusus Pembeli"}
+              </span>
+              ${mat.status === "nonaktif" ? `<span class="pill-status pill-nonaktif">Nonaktif</span>` : ""}
+            </div>
+            <div class="admin-meta-row">
+              <span>Tipe: ${escapeHtml(meta.label)}</span>
+              ${mat.url ? `<span style="max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">🔗 ${escapeHtml(mat.url)}</span>` : ""}
+            </div>
+          </div>
+
+          <div class="admin-item-actions">
+            <div class="order-btns">
+              <button type="button" class="order-btn" data-move-mat="up" data-idx="${idx}" ${idx === 0 ? "disabled" : ""} title="Geser Naik">↑</button>
+              <button type="button" class="order-btn" data-move-mat="down" data-idx="${idx}" ${idx === materis.length - 1 ? "disabled" : ""} title="Geser Turun">↓</button>
+            </div>
+            <button type="button" class="btn btn-secondary btn-xs" data-edit-mat="${escapeHtml(mat.id)}">✏️ Edit</button>
+            <button type="button" class="btn btn-danger btn-xs" data-del-mat="${escapeHtml(mat.id)}">🗑️</button>
+          </div>
+        </article>
+      `;
+    })
+    .join("");
+
+  box.querySelectorAll("[data-edit-mat]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const mat = materis.find((m) => m.id === btn.dataset.editMat);
+      if (mat) openMateriModal(modul, mat, existingBabs);
+    });
+  });
+
+  box.querySelectorAll("[data-del-mat]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const mat = materis.find((m) => m.id === btn.dataset.delMat);
+      if (mat) confirmDeleteMateri(modul, mat);
+    });
+  });
+
+  box.querySelectorAll("[data-move-mat]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const idx = Number(btn.dataset.idx);
+      const dir = btn.dataset.moveMat;
+      const swapIdx = dir === "up" ? idx - 1 : idx + 1;
+      if (swapIdx < 0 || swapIdx >= materis.length) return;
+      btn.disabled = true;
+      try {
+        await swapSortOrder("materis", materis[idx], materis[swapIdx], modul.id);
+        showToast("Urutan materi diperbarui.", "success");
+        await renderActiveTabBody();
+      } catch (err) {
+        showToast(`Gagal ubah urutan: ${err.message}`, "error");
+      }
+    });
+  });
+}
+
+async function openMateriModal(modul, existingMateri = null, existingBabs = []) {
+  const isEdit = Boolean(existingMateri);
+  let autoId = existingMateri?.id || "";
+
+  if (!isEdit) {
+    const allMateris = await fetchAllMateris();
+    autoId = generateNextCode(allMateris.map((m) => m.id), "MAT-", 4);
+  }
+
+  const nextUrutan = isEdit
+    ? Number(existingMateri.urutan) || 1
+    : adminState.materis.reduce((max, m) => Math.max(max, Number(m.urutan) || 0), 0) + 1;
+
+  const defaultBab = isEdit
+    ? existingMateri.bagian || "Bab 1: Pengenalan"
+    : existingBabs[existingBabs.length - 1] || "Bab 1: Pengenalan";
+
+  const currentTipe = existingMateri?.tipe || "video";
+
+  openModal({
+    title: isEdit ? `Edit Materi — ${existingMateri.id}` : `Tambah Materi ke ${modul.id}`,
+    size: "lg",
+    bodyHtml: `
+      <form id="formMateriModal">
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="matId">Kode Materi (Otomatis)</label>
+            <input id="matId" type="text" value="${escapeHtml(autoId)}" readonly />
+          </div>
+          <div class="field">
+            <label for="matUrutan">Urutan Materi</label>
+            <input id="matUrutan" type="number" min="1" value="${nextUrutan}" required />
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="matBagian">Nama Bab / Bagian *</label>
+            <input id="matBagian" type="text" list="babSuggestions" placeholder="Contoh: Bab 1: Persiapan Awal" value="${escapeHtml(defaultBab)}" required />
+            <datalist id="babSuggestions">
+              ${existingBabs.map((b) => `<option value="${escapeHtml(b)}"></option>`).join("")}
+            </datalist>
+          </div>
+          <div class="field">
+            <label for="matTipe">Tipe Materi</label>
+            <select id="matTipe">
+              ${Object.entries(MATERI_TIPE_META)
+                .map(([key, info]) => `<option value="${key}" ${currentTipe === key ? "selected" : ""}>${info.icon} ${escapeHtml(info.label)}</option>`)
+                .join("")}
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="matJudul">Judul Materi *</label>
+          <input id="matJudul" type="text" placeholder="Contoh: Cara Setup Akun & Struktur Folder" value="${escapeHtml(existingMateri?.judul || "")}" required />
+        </div>
+
+        <div class="field">
+          <label for="matUrl">URL Materi <span id="matUrlHintLabel" style="font-weight:500;color:var(--text-muted);">${currentTipe === "teks" ? "(Opsional)" : "(Wajib untuk Video/Drive/File/Link)"}</span></label>
+          <input id="matUrl" type="url" placeholder="${escapeHtml(MATERI_TIPE_META[currentTipe]?.placeholder || "https://...")}" value="${escapeHtml(existingMateri?.url || "")}" />
+        </div>
+
+        <div class="field">
+          <label for="matDeskripsi">Deskripsi / Catatan / Isi Teks Materi</label>
+          <textarea id="matDeskripsi" style="min-height:110px;" placeholder="Tulis ringkasan materi, prompt siap copy, atau isi artikel lengkap di sini...">${escapeHtml(existingMateri?.deskripsi || "")}</textarea>
+        </div>
+
+        <div class="form-grid-2" style="align-items:center;">
+          <label class="switch-row" style="margin-bottom:0;">
+            <input id="matIsPreview" type="checkbox" ${existingMateri?.is_preview ? "checked" : ""} />
+            <span>🌐 Jadikan <strong>Preview Publik</strong> (Gratis ditonton sebelum beli)</span>
+          </label>
+          <div class="field" style="margin-bottom:0;">
+            <label for="matStatus">Status Materi</label>
+            <select id="matStatus">
+              <option value="aktif" ${(existingMateri?.status || "aktif") === "aktif" ? "selected" : ""}>Aktif</option>
+              <option value="nonaktif" ${existingMateri?.status === "nonaktif" ? "selected" : ""}>Nonaktif (Sembunyi)</option>
+            </select>
+          </div>
+        </div>
+      </form>
+    `,
+    footerHtml: `
+      <button type="button" class="btn btn-ghost btn-sm" id="btnCancelMatModal">Batal</button>
+      <button type="submit" form="formMateriModal" class="btn btn-primary btn-sm" id="btnSaveMatModal">💾 Simpan Materi</button>
+    `
+  });
+
+  document.getElementById("btnCancelMatModal")?.addEventListener("click", closeModal);
+
+  document.getElementById("matTipe")?.addEventListener("change", (e) => {
+    const t = e.target.value;
+    const urlInput = document.getElementById("matUrl");
+    const hint = document.getElementById("matUrlHintLabel");
+    if (urlInput) urlInput.placeholder = MATERI_TIPE_META[t]?.placeholder || "https://...";
+    if (hint) hint.textContent = t === "teks" ? "(Opsional)" : "(Wajib untuk Video/Drive/File/Link)";
+  });
+
+  document.getElementById("formMateriModal")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const tipe = document.getElementById("matTipe").value;
+    const urlVal = document.getElementById("matUrl").value.trim();
+
+    if (tipe !== "teks" && !urlVal) {
+      showToast("URL materi wajib diisi untuk tipe selain Teks/Artikel.", "error");
+      return;
+    }
+
+    const btn = document.getElementById("btnSaveMatModal");
+    btn.disabled = true;
+    btn.textContent = "Menyimpan...";
+
+    try {
+      await saveMateriDoc(
+        document.getElementById("matId").value.trim(),
+        {
+          modul_id: modul.id,
+          bagian: document.getElementById("matBagian").value.trim() || "Bab 1: Pengenalan",
+          judul: document.getElementById("matJudul").value.trim(),
+          tipe,
+          url: urlVal,
+          deskripsi: document.getElementById("matDeskripsi").value.trim(),
+          urutan: Number(document.getElementById("matUrutan").value) || 1,
+          is_preview: document.getElementById("matIsPreview").checked,
+          status: document.getElementById("matStatus").value
+        },
+        !isEdit
+      );
+      closeModal();
+      showToast(isEdit ? "Materi berhasil diperbarui!" : "Materi baru berhasil ditambahkan!", "success");
+      await renderActiveTabBody();
+    } catch (err) {
+      showToast(`Gagal menyimpan materi: ${err.message}`, "error");
+      btn.disabled = false;
+      btn.textContent = "💾 Simpan Materi";
+    }
+  });
+}
+
+function confirmDeleteMateri(modul, materi) {
+  openModal({
+    title: `Hapus Materi ${materi.id}?`,
+    bodyHtml: `
+      <p style="margin:0;color:var(--text-soft);font-size:14px;">
+        Anda yakin ingin menghapus materi <strong>${escapeHtml(materi.judul)}</strong> dari modul <strong>${escapeHtml(modul.nama_modul)}</strong>?<br/>
+        Persentase progress belajar member akan otomatis menyesuaikan ulang.
+      </p>
+    `,
+    footerHtml: `
+      <button type="button" class="btn btn-ghost btn-sm" id="btnCancelDelMat">Batal</button>
+      <button type="button" class="btn btn-danger btn-sm" id="btnConfirmDelMat">🗑️ Ya, Hapus Materi</button>
+    `
+  });
+
+  document.getElementById("btnCancelDelMat")?.addEventListener("click", closeModal);
+  document.getElementById("btnConfirmDelMat")?.addEventListener("click", async () => {
+    const btn = document.getElementById("btnConfirmDelMat");
+    btn.disabled = true;
+    btn.textContent = "Menghapus...";
+    try {
+      await deleteMateriDoc(materi.id, modul.id);
+      closeModal();
+      showToast("Materi berhasil dihapus.", "success");
+      await renderActiveTabBody();
+    } catch (err) {
+      showToast(`Gagal menghapus materi: ${err.message}`, "error");
+      btn.disabled = false;
+    }
+  });
+}
+
+// =============================================================================
+// TAB 6: PENGATURAN WEBSITE & TEMA (AKTIF SEJAK TAHAP 1)
+// =============================================================================
+
+function renderSettingsTab(panelEl, settings) {
   const pv = settings.promo_video || {};
   const runningLines = Array.isArray(settings.running_text)
     ? settings.running_text.join("\n")
     : "";
 
-  return `
+  panelEl.innerHTML = `
     <h2>Pengaturan Website, Tema &amp; Hero Dinamis</h2>
     <p class="admin-sub">Semua perubahan disimpan ke <code>settings/site_config</code> di Cloud Firestore dan langsung aktif di seluruh halaman.</p>
 
     <form id="formSiteSettings">
-      <!-- 1. Tema & Warna Auto-Kontras -->
       <div class="form-section">
         <h3>1. Tema &amp; Warna Auto-Kontras</h3>
         <div class="preset-chips" id="themePresetChips">
@@ -55,7 +1288,6 @@ function renderSettingsTab(settings) {
         </div>
       </div>
 
-      <!-- 2. Gaya Hero & Animasi Teks -->
       <div class="form-section">
         <h3>2. Hero Dinamis (3 Preset + 3 Animasi Looping)</h3>
         <div class="form-grid-2">
@@ -86,7 +1318,6 @@ function renderSettingsTab(settings) {
         </div>
       </div>
 
-      <!-- 3. Video Promosi YouTube Home -->
       <div class="form-section">
         <h3>3. Blok Video Promosi YouTube (Home)</h3>
         <label class="switch-row">
@@ -113,7 +1344,6 @@ function renderSettingsTab(settings) {
         </div>
       </div>
 
-      <!-- 4. Sticky Running Text -->
       <div class="form-section">
         <h3>4. Sticky Running Text (1 Baris = 1 Teks)</h3>
         <div class="field">
@@ -122,7 +1352,6 @@ function renderSettingsTab(settings) {
         </div>
       </div>
 
-      <!-- 5. Identitas Brand, Logo Cloudinary & Kontak WA -->
       <div class="form-section">
         <h3>5. Identitas Brand, Logo &amp; Kontak WhatsApp</h3>
         <div class="form-grid-2">
@@ -163,134 +1392,8 @@ function renderSettingsTab(settings) {
       </div>
     </form>
   `;
-}
 
-function renderDashboardTab(stats) {
-  return `
-    <h2>Dashboard Super Admin</h2>
-    <p class="admin-sub">Ringkasan cepat koleksi Cloud Firestore ASIX STUDIO Official.</p>
-    <div class="admin-stats-grid">
-      <div class="stat-box"><small>Total Modul</small><strong>${stats.moduls}</strong></div>
-      <div class="stat-box"><small>Produk Store</small><strong>${stats.products}</strong></div>
-      <div class="stat-box"><small>Testimoni Terbit</small><strong>${stats.testimonials}</strong></div>
-      <div class="stat-box"><small>FAQ Aktif</small><strong>${stats.faqs}</strong></div>
-    </div>
-    <div class="form-section">
-      <h3>Status Eksekusi Bertahap</h3>
-      <p style="margin:0;color:var(--text-soft);font-size:14px;">
-        ✅ <strong>Tahap 0 &amp; Tahap 1 Aktif:</strong> Fondasi Firebase, Cloudinary, Login Google Whitelist, Tema Dinamis, 3 Preset Hero, Video Promo YouTube, dan Tab <strong>Pengaturan Website</strong> sudah siap dipakai sekarang.<br/><br/>
-        🚀 <strong>Lanjut Tahap 2–5:</strong> CRUD Member 1 Pintu, Modul/Materi Academy, Konten Library/Today/Tools, Moderasi Testimoni, Katalog Store &amp; Kasir POS akan diaktifkan bertahap di tab-tab sebelah kiri.
-      </p>
-    </div>
-  `;
-}
-
-function renderUpcomingTab(title, stageLabel, desc) {
-  return `
-    <span class="eyebrow-pill">${escapeHtml(stageLabel)}</span>
-    <h2 style="margin-top:12px;">${escapeHtml(title)}</h2>
-    <p class="admin-sub">${escapeHtml(desc)}</p>
-    <button type="button" class="btn btn-secondary btn-sm" id="btnBackToSettingsTab">⚙️ Buka Tab Pengaturan Website &amp; Tema</button>
-  `;
-}
-
-export async function renderAdminPage(mountEl) {
-  if (!isSuperAdmin()) {
-    mountEl.innerHTML = `
-      <section class="stage-placeholder-page">
-        <div class="container">
-          <div class="stage-card">
-            <span class="eyebrow-pill">🔒 Area Super Admin</span>
-            <h1>Akses Terbatas</h1>
-            <p>Halaman ini hanya dapat dibuka oleh akun Google dengan role <code>super_admin</code> yang terdaftar di koleksi <code>members</code>.</p>
-            <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;">
-              <a href="#/" class="btn btn-secondary">← Kembali ke Home</a>
-              <button id="btnAdminLoginNow" class="btn btn-primary" type="button">Masuk dengan Google</button>
-            </div>
-          </div>
-        </div>
-      </section>
-    `;
-    document.getElementById("btnAdminLoginNow")?.addEventListener("click", async () => {
-      const member = await triggerGoogleLogin();
-      if (member && member.role === "super_admin") {
-        renderAdminPage(mountEl);
-      }
-    });
-    return;
-  }
-
-  const settings = getSiteSettings();
-  let stats = { moduls: 0, products: 0, testimonials: 0, faqs: 0 };
-  if (activeAdminTab === "dashboard") {
-    const [m, p, t, f] = await Promise.all([
-      fetchPublicCollection("moduls"),
-      fetchPublicCollection("products"),
-      fetchPublicCollection("testimonials", "status", "terbit"),
-      fetchPublicCollection("faqs")
-    ]);
-    stats = { moduls: m.length, products: p.length, testimonials: t.length, faqs: f.length };
-  }
-
-  const tabs = [
-    { key: "dashboard", label: "📊 Dashboard" },
-    { key: "members", label: "👥 Kelola Member" },
-    { key: "academy", label: "🎓 Asix Academy" },
-    { key: "store", label: "🛒 Store & Kasir POS" },
-    { key: "content", label: "📚 Konten & Testimoni" },
-    { key: "settings", label: "⚙️ Pengaturan & Tema" }
-  ];
-
-  let panelHtml = "";
-  if (activeAdminTab === "settings") {
-    panelHtml = renderSettingsTab(settings);
-  } else if (activeAdminTab === "dashboard") {
-    panelHtml = renderDashboardTab(stats);
-  } else if (activeAdminTab === "members") {
-    panelHtml = renderUpcomingTab("Kelola Member (1 Pintu)", "Aktif di Tahap 2 & 5", "Tambah/edit member Gmail, status aktif/nonaktif, dan centang modul yang dibuka dalam 1 modal tunggal.");
-  } else if (activeAdminTab === "academy") {
-    panelHtml = renderUpcomingTab("Kelola Asix Academy", "Aktif di Tahap 2 & 5", "CRUD Modul & Materi (YouTube, Drive, File, Link, Teks), upload cover Cloudinary, urutan, dan saklar preview publik.");
-  } else if (activeAdminTab === "store") {
-    panelHtml = renderUpcomingTab("Kelola Asix Store & Kasir POS", "Aktif di Tahap 4 & 5", "Kelola produk digital, verifikasi pesanan online, input transaksi Kasir/POS manual, dan cetak struk 58mm / invoice A4.");
-  } else {
-    panelHtml = renderUpcomingTab("Kelola Konten, Testimoni & FAQ", "Aktif di Tahap 3 & 5", "CRUD Library/Today/Tools dengan saklar Publik vs Khusus Member, moderasi testimoni member, dan pengelolaan FAQ.");
-  }
-
-  mountEl.innerHTML = `
-    <section class="admin-wrap">
-      <div class="container">
-        <div class="admin-layout">
-          <aside class="admin-sidebar" aria-label="Menu Super Admin">
-            <div class="admin-sidebar-title">🔒 Super Admin</div>
-            ${tabs
-              .map((tab) => `
-                <button type="button" class="admin-nav-btn ${activeAdminTab === tab.key ? "active" : ""}" data-tab="${tab.key}">
-                  <span>${tab.label}</span>
-                </button>
-              `)
-              .join("")}
-          </aside>
-          <div class="admin-panel">${panelHtml}</div>
-        </div>
-      </div>
-    </section>
-  `;
-
-  document.querySelectorAll(".admin-nav-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      activeAdminTab = btn.dataset.tab;
-      renderAdminPage(mountEl);
-    });
-  });
-
-  document.getElementById("btnBackToSettingsTab")?.addEventListener("click", () => {
-    activeAdminTab = "settings";
-    renderAdminPage(mountEl);
-  });
-
-  if (activeAdminTab === "settings") {
-    bindSettingsForm(settings);
-  }
+  bindSettingsForm(settings);
 }
 
 function bindSettingsForm(initialSettings) {
@@ -348,7 +1451,6 @@ function bindSettingsForm(initialSettings) {
     }
   });
 
-  // Upload Logo ke Cloudinary
   document.getElementById("inpLogoFile")?.addEventListener("change", async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -375,7 +1477,6 @@ function bindSettingsForm(initialSettings) {
     }
   });
 
-  // Submit Simpan ke Firestore
   document.getElementById("formSiteSettings")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const btn = document.getElementById("btnSaveSettings");

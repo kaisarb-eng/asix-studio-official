@@ -1,5 +1,5 @@
 // =============================================================================
-// ASIX STUDIO OFFICIAL — Utilitas Umum, Toast, Modal & Parser YouTube
+// ASIX STUDIO OFFICIAL — Utilitas Umum, Toast, Modal, Code Generator & YouTube
 // =============================================================================
 
 export function escapeHtml(value = "") {
@@ -44,7 +44,48 @@ export function buildWaLink(rawNumber, message = "") {
 }
 
 /**
- * Ekstrak YouTube Video ID dari berbagai format URL YouTube (watch, youtu.be, shorts, embed).
+ * Membuat kode urut otomatis anti-bentrok (misal MBR-0001, MOD-001, MAT-0001).
+ */
+export function generateNextCode(existingCodes = [], prefix = "MBR-", padLen = 4) {
+  let maxNum = 0;
+  const escaped = prefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const rx = new RegExp(`^${escaped}(\\d+)$`, "i");
+
+  for (const code of existingCodes) {
+    const match = String(code || "").trim().match(rx);
+    if (match) {
+      const n = parseInt(match[1], 10);
+      if (n > maxNum) maxNum = n;
+    }
+  }
+  return `${prefix}${String(maxNum + 1).padStart(padLen, "0")}`;
+}
+
+/**
+ * Format Firestore Timestamp atau Date ke teks ringkas Indonesia.
+ */
+export function formatDateShort(ts) {
+  if (!ts) return "—";
+  let dateObj = null;
+  if (typeof ts?.toDate === "function") {
+    dateObj = ts.toDate();
+  } else if (ts instanceof Date) {
+    dateObj = ts;
+  } else if (typeof ts === "string" || typeof ts === "number") {
+    dateObj = new Date(ts);
+  }
+  if (!dateObj || Number.isNaN(dateObj.getTime())) return "—";
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit"
+  }).format(dateObj);
+}
+
+/**
+ * Ekstrak YouTube Video ID dari berbagai format URL YouTube.
  */
 export function extractYouTubeId(url = "") {
   const trimmed = String(url || "").trim();
@@ -103,39 +144,53 @@ export function showToast(message, type = "info", duration = 3600) {
   }, duration);
 }
 
+let activeEscHandler = null;
+
 /**
- * Modal global reusable.
+ * Modal global reusable (mendukung size: "md" | "lg" & tombol ESC).
  */
-export function openModal({ title = "Informasi", bodyHtml = "", footerHtml = "" }) {
+export function openModal({ title = "Informasi", bodyHtml = "", footerHtml = "", size = "md" }) {
   const root = document.getElementById("globalModalRoot");
-  if (!root) return;
+  if (!root) return { close: () => {} };
+
+  closeModal();
+
+  const sizeClass = size === "lg" ? "modal-lg" : "";
 
   root.innerHTML = `
     <div class="modal-overlay" id="activeModalOverlay" role="dialog" aria-modal="true">
-      <div class="modal-box">
+      <div class="modal-box ${sizeClass}">
         <div class="modal-head">
           <h3>${escapeHtml(title)}</h3>
           <button type="button" class="icon-btn-ghost" id="btnCloseGlobalModal" aria-label="Tutup">✕</button>
         </div>
         <div class="modal-body">${bodyHtml}</div>
-        ${footerHtml ? `<div class="modal-footer" style="margin-top:18px;display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;">${footerHtml}</div>` : ""}
+        ${footerHtml ? `<div class="modal-footer" style="margin-top:16px;padding-top:12px;border-top:1px solid var(--border-glass);display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;">${footerHtml}</div>` : ""}
       </div>
     </div>
   `;
 
   const overlay = document.getElementById("activeModalOverlay");
   const closeBtn = document.getElementById("btnCloseGlobalModal");
-  const close = () => { root.innerHTML = ""; };
 
-  closeBtn?.addEventListener("click", close);
+  activeEscHandler = (e) => {
+    if (e.key === "Escape") closeModal();
+  };
+  document.addEventListener("keydown", activeEscHandler);
+
+  closeBtn?.addEventListener("click", closeModal);
   overlay?.addEventListener("click", (e) => {
-    if (e.target === overlay) close();
+    if (e.target === overlay) closeModal();
   });
 
-  return { close };
+  return { close: closeModal };
 }
 
 export function closeModal() {
+  if (activeEscHandler) {
+    document.removeEventListener("keydown", activeEscHandler);
+    activeEscHandler = null;
+  }
   const root = document.getElementById("globalModalRoot");
   if (root) root.innerHTML = "";
 }
