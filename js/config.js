@@ -1,5 +1,5 @@
 // =============================================================================
-// ASIX STUDIO OFFICIAL — Konfigurasi Terpusat (Tahap 0)
+// ASIX STUDIO OFFICIAL — Konfigurasi Terpusat (Tahap 1)
 // =============================================================================
 
 export const APP_CONFIG = {
@@ -8,7 +8,7 @@ export const APP_CONFIG = {
   domain: "https://asix-studio-official.vercel.app",
   whatsappDisplay: "0851-1314-8357",
   whatsappNumber: "6285113148357",
-  version: "0.1.0-stage0"
+  version: "1.0.0-stage1"
 };
 
 export const FIREBASE_CONFIG = {
@@ -27,6 +27,37 @@ export const CLOUDINARY_CONFIG = {
   maxWidthPx: 1280
 };
 
+export const THEME_PRESETS = {
+  "asix-orange-dark": {
+    label: "Asix Orange Dark",
+    primary: "#f97316",
+    accent: "#fb923c",
+    bgBase: "#070b14",
+    bgElevated: "#0d1424"
+  },
+  "ocean-glass": {
+    label: "Ocean Glass",
+    primary: "#0ea5e9",
+    accent: "#38bdf8",
+    bgBase: "#06131f",
+    bgElevated: "#0b1d2e"
+  },
+  "emerald-studio": {
+    label: "Emerald Studio",
+    primary: "#10b981",
+    accent: "#34d399",
+    bgBase: "#051410",
+    bgElevated: "#0b221b"
+  },
+  "royal-violet": {
+    label: "Royal Violet",
+    primary: "#8b5cf6",
+    accent: "#c084fc",
+    bgBase: "#0c0819",
+    bgElevated: "#150f29"
+  }
+};
+
 export const DEFAULT_SITE_SETTINGS = {
   brand_name: "ASIX STUDIO",
   logo_url: "",
@@ -40,16 +71,17 @@ export const DEFAULT_SITE_SETTINGS = {
   hero_title: "Bangun Skill AI & Web App Modern Bersama ASIX STUDIO",
   hero_subtitle: "Ekosistem belajar terstruktur Asix Academy, toko produk digital Asix Store, dan koleksi tools siap pakai dalam satu pintu.",
   promo_video: {
-    enabled: false,
+    enabled: true,
     youtube_url: "",
     title: "Kenalan dengan Ekosistem ASIX STUDIO",
+    description: "Tonton cuplikan singkat bagaimana Asix Academy, Asix Store, dan koleksi Skill AI kami membantu kamu membangun karya digital lebih cepat.",
     cta_text: "Mulai di Asix Academy",
     cta_target: "academy"
   },
   running_text: [
     "Selamat datang di ASIX STUDIO Official — Ekosistem Belajar AI & Web App Modern",
     "Akses Modul Asix Academy, Produk Digital Asix Store, dan Tools Siap Pakai dalam 1 Website",
-    "Butuh bantuan? Hubungi Admin resmi ASIX STUDIO via WhatsApp 0851-1314-8357"
+    "Butuh bantuan atau konsultasi kelas? Chat WhatsApp resmi 0851-1314-8357"
   ],
   qris_url: "",
   bank_info: ""

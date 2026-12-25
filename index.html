@@ -1,327 +1,195 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" data-theme="asix-orange-dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ASIX STUDIO Official — Tes Koneksi Tahap 0</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>ASIX STUDIO Official — Ekosistem Belajar AI & Produk Digital</title>
+  <meta name="description" content="ASIX STUDIO Official: Asix Academy (LMS), Asix Store (Produk Digital), Asix Library, Asix Today & Asix Tools dalam satu ekosistem modern." />
   <meta name="theme-color" content="#f97316" />
+  <link id="dynamicFavicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23f97316'/%3E%3Ctext x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-weight='900' font-size='28' fill='%230b1120'%3EA6%3C/text%3E%3C/svg%3E" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+
   <link rel="stylesheet" href="./css/tokens.css" />
+  <link rel="stylesheet" href="./css/layout.css" />
+  <link rel="stylesheet" href="./css/components.css" />
+  <link rel="stylesheet" href="./css/admin.css" />
 </head>
 <body>
-  <main class="stage0-wrap">
-    <header class="stage0-header">
-      <div>
-        <div class="brand-pill">Tahap 0 • Verifikasi Fondasi</div>
-        <h1>ASIX STUDIO Official</h1>
-        <p>Uji koneksi Firebase Auth (Google Whitelist), Cloud Firestore, Security Rules, dan Cloudinary.</p>
+  <!-- Ambient Background Glow -->
+  <div class="ambient-bg" aria-hidden="true">
+    <span class="ambient-orb orb-1"></span>
+    <span class="ambient-orb orb-2"></span>
+    <span class="ambient-orb orb-3"></span>
+  </div>
+
+  <!-- 1. STICKY RUNNING TEXT (ALWAYS VISIBLE AT TOP) -->
+  <div id="runningTextBar" class="running-bar" role="region" aria-label="Informasi Berjalan">
+    <div class="running-glow"></div>
+    <div class="running-viewport">
+      <div id="runningTrack" class="running-track"></div>
+    </div>
+  </div>
+
+  <!-- 2. STICKY MODERN FROSTED NAVBAR (DESKTOP & COMPACT TOPBAR MOBILE) -->
+  <header id="siteHeader" class="site-header">
+    <div class="container header-inner">
+      <a href="#/" class="brand-link" data-route="home" aria-label="Beranda ASIX STUDIO">
+        <span id="headerLogoWrap" class="brand-logo-wrap">
+          <span class="brand-logo-fallback">A6</span>
+        </span>
+        <span class="brand-text">
+          <strong id="headerBrandName">ASIX STUDIO</strong>
+          <small>Official Ecosystem</small>
+        </span>
+      </a>
+
+      <!-- Desktop Navigation -->
+      <nav class="desktop-nav" aria-label="Navigasi Utama">
+        <a href="#/" class="nav-link" data-route="home">Home</a>
+        <a href="#/academy" class="nav-link" data-route="academy">Asix Academy</a>
+        <a href="#/store" class="nav-link" data-route="store">Asix Store</a>
+        <a href="#/library" class="nav-link" data-route="library">Asix Library</a>
+        <a href="#/today" class="nav-link" data-route="today">Asix Today</a>
+        <a href="#/tools" class="nav-link" data-route="tools">Asix Tools</a>
+        <a href="#/faq" class="nav-link" data-route="faq">FAQ</a>
+      </nav>
+
+      <!-- Right Action Area -->
+      <div class="header-actions">
+        <button id="btnCartHeader" class="icon-btn cart-btn" type="button" aria-label="Keranjang Asix Store" title="Keranjang Asix Store">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+          <span id="cartBadge" class="cart-badge">0</span>
+        </button>
+
+        <!-- Auth Container (Diisi dinamis oleh js/auth.js) -->
+        <div id="authHeaderSlot" class="auth-slot">
+          <button id="btnLoginHeader" class="btn btn-primary btn-sm btn-google" type="button">
+            <span class="g-dot" aria-hidden="true">G</span>
+            <span>Masuk dengan Google</span>
+          </button>
+        </div>
       </div>
-      <div id="overallStatus" class="overall-badge">Menunggu 4/4 Tes Hijau...</div>
-    </header>
+    </div>
+  </header>
 
-    <section class="grid-cards">
-      <!-- TES 1: FIRESTORE PUBLIC READ -->
-      <article class="card">
-        <div class="card-top">
-          <div>
-            <h2>1. Koneksi Firestore (Publik)</h2>
-            <p class="card-sub">Membaca koleksi publik <code>settings/site_config</code> tanpa login.</p>
-          </div>
-          <span id="badgeFirestore" class="status-pill wait">Mengecek...</span>
-        </div>
-        <div class="btn-row">
-          <button id="btnTestFirestore" class="btn-secondary" type="button">Uji Ulang Firestore</button>
-        </div>
-        <div id="logFirestore" class="log-box">Menghubungkan ke server Cloud Firestore...</div>
-      </article>
-
-      <!-- TES 2: GOOGLE SIGN-IN + WHITELIST -->
-      <article class="card">
-        <div class="card-top">
-          <div>
-            <h2>2. Login Google + Whitelist</h2>
-            <p class="card-sub">OAuth Gmail & validasi otomatis koleksi <code>members</code>.</p>
-          </div>
-          <span id="badgeAuth" class="status-pill">Belum Tes</span>
-        </div>
-        <div class="btn-row">
-          <button id="btnLoginGoogle" class="btn-primary" type="button">Masuk dengan Google</button>
-          <button id="btnLogout" class="btn-danger" type="button" style="display:none;">Keluar</button>
-        </div>
-        <div id="logAuth" class="log-box">Klik <strong>Masuk dengan Google</strong> lalu pilih akun Super Admin <code>asixstudio.001@gmail.com</code>.</div>
-      </article>
-
-      <!-- TES 3: SUPER ADMIN WRITE RULES -->
-      <article class="card">
-        <div class="card-top">
-          <div>
-            <h2>3. Hak Tulis Super Admin</h2>
-            <p class="card-sub">Menguji Security Rules & membuat data awal <code>settings/site_config</code>.</p>
-          </div>
-          <span id="badgeWrite" class="status-pill">Menunggu Login</span>
-        </div>
-        <div class="btn-row">
-          <button id="btnInitSettings" class="btn-primary" type="button" disabled>Inisialisasi Site Config</button>
-        </div>
-        <div id="logWrite" class="log-box">Login sebagai <code>super_admin</code> di Kartu 2 terlebih dahulu untuk mengaktifkan tombol ini.</div>
-      </article>
-
-      <!-- TES 4: CLOUDINARY UPLOAD + KOMPRESI -->
-      <article class="card">
-        <div class="card-top">
-          <div>
-            <h2>4. Upload & Kompres Cloudinary</h2>
-            <p class="card-sub">Pilih foto galeri → kompres otomatis (&lt; 200 KB) → upload ke folder <code>asix-studio</code>.</p>
-          </div>
-          <span id="badgeCloud" class="status-pill">Belum Tes</span>
-        </div>
-        <div class="btn-row">
-          <label for="fileUploadTest" class="file-label btn-primary">Pilih Gambar dari Galeri</label>
-          <input id="fileUploadTest" type="file" accept="image/*" />
-        </div>
-        <img id="previewUpload" class="preview-img" alt="Pratinjau hasil upload Cloudinary" />
-        <div id="logCloud" class="log-box">Siap menguji upload unsigned preset <code>asix_studio_unsigned</code> ke cloud <code>gfiadepi</code>.</div>
-      </article>
-    </section>
-
-    <p class="footer-note">
-      © 2026 ASIX STUDIO • WhatsApp Official:
-      <a id="waFooterLink" href="#" target="_blank" rel="noopener noreferrer">0851-1314-8357</a>
-    </p>
+  <!-- 3. MAIN SPA VIEWPORT -->
+  <main id="appMain" class="app-main" tabindex="-1">
+    <div class="container page-loading">
+      <div class="spinner"></div>
+      <p>Menyiapkan ASIX STUDIO Official...</p>
+    </div>
   </main>
 
-  <script type="module">
-    import { APP_CONFIG, DEFAULT_SITE_SETTINGS } from "./js/config.js";
-    import {
-      auth,
-      db,
-      doc,
-      getDoc,
-      setDoc,
-      serverTimestamp,
-      onAuthStateChanged,
-      loginWithGoogleWhitelist,
-      fetchMemberProfile,
-      logoutGoogle
-    } from "./js/firebase.js";
-    import { uploadImageToStorage } from "./js/storage.js";
-    import { escapeHtml, formatBytes, buildWaLink } from "./js/utils.js";
+  <!-- 4. FOOTER PROFESIONAL -->
+  <footer id="siteFooter" class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <!-- Kolom 1: Brand & Identitas -->
+        <div class="footer-col">
+          <div class="footer-brand">
+            <span id="footerLogoWrap" class="brand-logo-wrap">
+              <span class="brand-logo-fallback">A6</span>
+            </span>
+            <div>
+              <strong id="footerBrandName">ASIX STUDIO</strong>
+              <span class="verified-pill">✓ Resmi & Terverifikasi</span>
+            </div>
+          </div>
+          <p class="footer-desc">
+            Ekosistem belajar AI, pembuatan web app modern, produk digital siap pakai, serta koleksi skill &amp; tools resmi dari ASIX STUDIO.
+          </p>
+        </div>
 
-    const state = {
-      firestoreOk: false,
-      authOk: false,
-      writeOk: false,
-      cloudOk: false,
-      currentMember: null
-    };
+        <!-- Kolom 2: Navigasi Utama -->
+        <div class="footer-col">
+          <h3 class="footer-heading">Navigasi Utama</h3>
+          <ul class="footer-links">
+            <li><a href="#/" data-route="home">Beranda</a></li>
+            <li><a href="#/academy" data-route="academy">Asix Academy</a></li>
+            <li><a href="#/store" data-route="store">Asix Store</a></li>
+            <li><a href="#/library" data-route="library">Asix Library</a></li>
+            <li><a href="#/tools" data-route="tools">Asix Tools</a></li>
+            <li><a href="#/store" data-route="store">Lacak Pesanan</a></li>
+            <li><a href="#/faq" data-route="faq">FAQ</a></li>
+          </ul>
+        </div>
 
-    const el = {
-      overall: document.getElementById("overallStatus"),
-      badgeFirestore: document.getElementById("badgeFirestore"),
-      logFirestore: document.getElementById("logFirestore"),
-      btnTestFirestore: document.getElementById("btnTestFirestore"),
-      badgeAuth: document.getElementById("badgeAuth"),
-      logAuth: document.getElementById("logAuth"),
-      btnLoginGoogle: document.getElementById("btnLoginGoogle"),
-      btnLogout: document.getElementById("btnLogout"),
-      badgeWrite: document.getElementById("badgeWrite"),
-      logWrite: document.getElementById("logWrite"),
-      btnInitSettings: document.getElementById("btnInitSettings"),
-      badgeCloud: document.getElementById("badgeCloud"),
-      logCloud: document.getElementById("logCloud"),
-      fileUploadTest: document.getElementById("fileUploadTest"),
-      previewUpload: document.getElementById("previewUpload"),
-      waFooterLink: document.getElementById("waFooterLink")
-    };
+        <!-- Kolom 3: Layanan Pelanggan -->
+        <div class="footer-col">
+          <h3 class="footer-heading">Layanan Pelanggan</h3>
+          <a id="footerWaCard" class="wa-support-card" href="https://wa.me/6285113148357" target="_blank" rel="noopener noreferrer">
+            <div class="wa-icon-box" aria-hidden="true">💬</div>
+            <div>
+              <small>WhatsApp Admin Resmi</small>
+              <strong id="footerWaNumber">0851-1314-8357</strong>
+              <span>Klik untuk langsung chat WA ↗</span>
+            </div>
+          </a>
+          <p class="footer-hours">
+            <span>🕒 Jam Layanan:</span>
+            <strong id="footerJamLayanan">Senin - Minggu, 08.00 - 21.00 WIB</strong>
+          </p>
+        </div>
+      </div>
 
-    el.waFooterLink.href = buildWaLink(
-      APP_CONFIG.whatsappDisplay,
-      "Halo Admin ASIX STUDIO, saya sedang menguji koneksi Tahap 0."
-    );
+      <div class="footer-bottom">
+        <p>© 2026 <span id="footerCopyBrand">ASIX STUDIO</span>. All Rights Reserved.</p>
+        <button id="btnFooterAdmin" class="footer-admin-btn" type="button" title="Akses Panel Super Admin">
+          🔒 Admin
+        </button>
+      </div>
+    </div>
+  </footer>
 
-    function setBadge(target, type, text) {
-      target.className = `status-pill ${type}`;
-      target.textContent = text;
-    }
+  <!-- 5. MOBILE BOTTOM NAVIGATION -->
+  <nav id="mobileBottomNav" class="bottom-nav" aria-label="Navigasi Mobile">
+    <a href="#/" class="bottom-nav-item" data-route="home">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5L12 3l9 7.5"/><path d="M5 10v10h14V10"/></svg>
+      <span>Home</span>
+    </a>
+    <a href="#/academy" class="bottom-nav-item" data-route="academy">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 10L12 5 2 10l10 5 10-5z"/><path d="M6 12v5c0 2 3 3 6 3s6-1 6-3v-5"/></svg>
+      <span>Academy</span>
+    </a>
+    <a href="#/store" class="bottom-nav-item" data-route="store">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+      <span>Store</span>
+    </a>
+    <a href="#/library" class="bottom-nav-item" data-route="library">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+      <span>Library</span>
+    </a>
+    <button id="btnMobileMore" class="bottom-nav-item" type="button" aria-expanded="false" aria-controls="mobileMoreSheet">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="5" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="12" cy="19" r="1.5"/></svg>
+      <span>Lainnya</span>
+    </button>
+  </nav>
 
-    function refreshOverall() {
-      const passed = [state.firestoreOk, state.authOk, state.writeOk, state.cloudOk].filter(Boolean).length;
-      if (passed === 4) {
-        el.overall.className = "overall-badge all-green";
-        el.overall.textContent = "4/4 HIJAU — Fondasi Siap Lanjut Tahap 1!";
-      } else {
-        el.overall.className = "overall-badge";
-        el.overall.textContent = `Progres Verifikasi: ${passed}/4 Hijau`;
-      }
-    }
+  <!-- Mobile "Lainnya" Drawer Sheet -->
+  <div id="mobileMoreBackdrop" class="sheet-backdrop" hidden></div>
+  <aside id="mobileMoreSheet" class="more-sheet" hidden aria-label="Menu Lainnya">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+      <strong>Menu Lainnya</strong>
+      <button id="btnCloseMoreSheet" class="icon-btn-ghost" type="button" aria-label="Tutup">✕</button>
+    </div>
+    <div class="sheet-links">
+      <a href="#/today" class="sheet-link" data-route="today">📰 Asix Today — Update &amp; Berita</a>
+      <a href="#/tools" class="sheet-link" data-route="tools">🛠️ Asix Tools — Skill AI &amp; Utilitas</a>
+      <a href="#/faq" class="sheet-link" data-route="faq">❓ FAQ — Pertanyaan Umum</a>
+      <a id="sheetAdminLink" href="#/admin" class="sheet-link sheet-link-admin" data-route="admin" hidden>🔒 Panel Super Admin</a>
+      <a id="sheetWaLink" href="https://wa.me/6285113148357" target="_blank" rel="noopener noreferrer" class="sheet-link sheet-link-wa">💬 Chat WhatsApp Admin (0851-1314-8357)</a>
+    </div>
+  </aside>
 
-    // 1. Tes Baca Firestore Publik
-    async function testFirestoreRead() {
-      setBadge(el.badgeFirestore, "wait", "Mengecek...");
-      el.logFirestore.innerHTML = "Membaca dokumen <code>settings/site_config</code>...";
-      try {
-        const snap = await getDoc(doc(db, "settings", "site_config"));
-        state.firestoreOk = true;
-        setBadge(el.badgeFirestore, "ok", "HIJAU ✓");
-        if (snap.exists()) {
-          const data = snap.data();
-          el.logFirestore.innerHTML = `Berhasil terhubung ke Firestore! Dokumen <code>settings/site_config</code> ditemukan (Brand: <strong>${escapeHtml(data.brand_name || "ASIX STUDIO")}</strong>).`;
-        } else {
-          el.logFirestore.innerHTML = `Berhasil terhubung ke Firestore! Dokumen <code>settings/site_config</code> masih kosong (normal sebelum Kartu 3 diklik).`;
-        }
-      } catch (err) {
-        state.firestoreOk = false;
-        setBadge(el.badgeFirestore, "err", "ERROR");
-        el.logFirestore.innerHTML = `Gagal baca Firestore: <code>${escapeHtml(err.code || "")}</code> ${escapeHtml(err.message)}`;
-      }
-      refreshOverall();
-    }
+  <!-- Global Modal & Toast Containers -->
+  <div id="globalModalRoot"></div>
+  <div id="toastRoot" class="toast-root" aria-live="polite"></div>
 
-    // 2. Handler Status Login & Whitelist
-    function renderLoggedInMember(member) {
-      state.currentMember = member;
-      state.authOk = true;
-      setBadge(el.badgeAuth, "ok", "HIJAU ✓");
-      el.btnLoginGoogle.style.display = "none";
-      el.btnLogout.style.display = "inline-flex";
-      el.logAuth.innerHTML = `
-        <strong>Login Whitelist Lolos!</strong><br/>
-        Nama: <strong>${escapeHtml(member.nama)}</strong><br/>
-        Email: <code>${escapeHtml(member.email)}</code><br/>
-        Role: <code>${escapeHtml(member.role)}</code> • Status: <code>${escapeHtml(member.status)}</code>
-      `;
-
-      if (member.role === "super_admin") {
-        el.btnInitSettings.disabled = false;
-        if (!state.writeOk) {
-          setBadge(el.badgeWrite, "wait", "Siap Uji");
-          el.logWrite.innerHTML = "Akun <code>super_admin</code> terverifikasi! Klik <strong>Inisialisasi Site Config</strong> untuk uji tulis Firestore.";
-        }
-      } else {
-        el.btnInitSettings.disabled = true;
-        setBadge(el.badgeWrite, "err", "Bukan Admin");
-        el.logWrite.innerHTML = "Akun ini login sebagai member biasa, bukan <code>super_admin</code>.";
-      }
-      refreshOverall();
-    }
-
-    function renderLoggedOut(message) {
-      state.currentMember = null;
-      state.authOk = false;
-      el.btnLoginGoogle.style.display = "inline-flex";
-      el.btnLogout.style.display = "none";
-      el.btnInitSettings.disabled = true;
-      if (message) {
-        el.logAuth.innerHTML = message;
-      }
-      refreshOverall();
-    }
-
-    el.btnLoginGoogle.addEventListener("click", async () => {
-      setBadge(el.badgeAuth, "wait", "Memproses...");
-      el.btnLoginGoogle.disabled = true;
-      try {
-        const { member } = await loginWithGoogleWhitelist();
-        renderLoggedInMember(member);
-      } catch (err) {
-        setBadge(el.badgeAuth, "err", "DITOLAK / ERROR");
-        renderLoggedOut(`<strong>Info Login:</strong> ${escapeHtml(err.message)}<br/><code>${escapeHtml(err.code || "")}</code>`);
-      } finally {
-        el.btnLoginGoogle.disabled = false;
-      }
-    });
-
-    el.btnLogout.addEventListener("click", async () => {
-      await logoutGoogle();
-      setBadge(el.badgeAuth, "", "Keluar");
-      renderLoggedOut("Berhasil keluar. Klik <strong>Masuk dengan Google</strong> untuk tes ulang.");
-    });
-
-    onAuthStateChanged(auth, async (user) => {
-      if (!user) return;
-      try {
-        const member = await fetchMemberProfile(user.email);
-        if (member && member.status === "aktif") {
-          renderLoggedInMember(member);
-        } else {
-          await logoutGoogle();
-          setBadge(el.badgeAuth, "err", "TIDAK TERDAFTAR");
-          renderLoggedOut("Sesi sebelumnya dikeluarkan karena email tidak aktif di whitelist <code>members</code>.");
-        }
-      } catch (err) {
-        console.warn("Cek sesi awal:", err);
-      }
-    });
-
-    // 3. Tes Tulis Super Admin ke settings/site_config
-    el.btnInitSettings.addEventListener("click", async () => {
-      setBadge(el.badgeWrite, "wait", "Menyimpan...");
-      el.btnInitSettings.disabled = true;
-      try {
-        await setDoc(
-          doc(db, "settings", "site_config"),
-          {
-            ...DEFAULT_SITE_SETTINGS,
-            updated_at: serverTimestamp()
-          },
-          { merge: true }
-        );
-        state.writeOk = true;
-        setBadge(el.badgeWrite, "ok", "HIJAU ✓");
-        el.logWrite.innerHTML = "<strong>Sukses!</strong> Dokumen <code>settings/site_config</code> berhasil ditulis ke Firestore. Hak tulis Super Admin & Security Rules 100% jalan.";
-        await testFirestoreRead();
-      } catch (err) {
-        state.writeOk = false;
-        setBadge(el.badgeWrite, "err", "ERROR");
-        el.logWrite.innerHTML = `Gagal tulis ke Firestore: <code>${escapeHtml(err.code || "")}</code> ${escapeHtml(err.message)}`;
-      } finally {
-        el.btnInitSettings.disabled = false;
-      }
-      refreshOverall();
-    });
-
-    // 4. Tes Kompresi & Upload Cloudinary
-    el.fileUploadTest.addEventListener("change", async (event) => {
-      const file = event.target.files?.[0];
-      if (!file) return;
-
-      setBadge(el.badgeCloud, "wait", "Mengompres & Upload...");
-      el.logCloud.innerHTML = `Memproses <strong>${escapeHtml(file.name)}</strong> (${formatBytes(file.size)})...`;
-
-      try {
-        const res = await uploadImageToStorage(file);
-        state.cloudOk = true;
-        setBadge(el.badgeCloud, "ok", "HIJAU ✓");
-        el.previewUpload.src = res.url;
-        el.previewUpload.classList.add("show");
-        el.logCloud.innerHTML = `
-          <strong>Upload Cloudinary Sukses!</strong><br/>
-          Ukuran asli: <code>${formatBytes(res.originalBytes)}</code> → Setelah kompres: <code>${formatBytes(res.compressedBytes)}</code><br/>
-          Resolusi: <code>${res.width}x${res.height}px</code> (${escapeHtml(res.format)})<br/>
-          URL: <a href="${escapeHtml(res.url)}" target="_blank" rel="noopener noreferrer" style="color:#fdba74;">Buka Gambar ↗</a>
-        `;
-      } catch (err) {
-        state.cloudOk = false;
-        setBadge(el.badgeCloud, "err", "ERROR");
-        el.logCloud.innerHTML = `Gagal upload: ${escapeHtml(err.message)}`;
-      } finally {
-        el.fileUploadTest.value = "";
-      }
-      refreshOverall();
-    });
-
-    el.btnTestFirestore.addEventListener("click", testFirestoreRead);
-
-    // Daftarkan Service Worker ringan
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.register("./sw.js").catch(() => {});
-    }
-
-    // Jalankan tes koneksi publik otomatis saat halaman dibuka
-    testFirestoreRead();
-  </script>
+  <!-- Entry Point Modular SPA -->
+  <script type="module" src="./js/router.js"></script>
 </body>
 </html>

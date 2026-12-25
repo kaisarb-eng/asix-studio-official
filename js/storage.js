@@ -1,6 +1,5 @@
 // =============================================================================
 // ASIX STUDIO OFFICIAL — Abstraksi Upload & Kompresi Gambar (Cloudinary)
-// Semua upload gambar melewati 1 fungsi terpusat: uploadImageToStorage(file)
 // =============================================================================
 
 import { CLOUDINARY_CONFIG } from "./config.js";
@@ -25,9 +24,6 @@ function canvasToBlob(canvas, mimeType, quality) {
   });
 }
 
-/**
- * Mengompresi gambar di browser agar ringan (< 200 KB) sebelum dikirim ke Cloudinary.
- */
 export async function compressImageClientSide(
   file,
   maxWidth = CLOUDINARY_CONFIG.maxWidthPx,
@@ -59,19 +55,16 @@ export async function compressImageClientSide(
   let quality = 0.82;
   let blob = await canvasToBlob(canvas, mimeType, quality);
 
-  // Fallback ke JPEG jika browser lama tidak mendukung encoding WebP
   if (!blob || blob.type !== "image/webp") {
     mimeType = "image/jpeg";
     blob = await canvasToBlob(canvas, mimeType, quality);
   }
 
-  // Turunkan kualitas bertahap bila ukuran masih di atas target maxSizeKB
   while (blob && blob.size > maxBytes && quality > 0.35) {
     quality = Number((quality - 0.12).toFixed(2));
     blob = await canvasToBlob(canvas, mimeType, quality);
   }
 
-  // Jika masih besar, perkecil dimensi 75% sekali lagi
   if (blob && blob.size > maxBytes && targetWidth > 720) {
     canvas.width = Math.round(targetWidth * 0.75);
     canvas.height = Math.round(targetHeight * 0.75);
@@ -88,9 +81,6 @@ export async function compressImageClientSide(
   return new File([blob], `${baseName}.${ext}`, { type: mimeType });
 }
 
-/**
- * Fungsi terpusat untuk upload gambar ke Cloudinary Unsigned Preset.
- */
 export async function uploadImageToStorage(file) {
   const originalBytes = file.size;
   const compressedFile = await compressImageClientSide(file);

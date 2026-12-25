@@ -1,0 +1,807 @@
+// =============================================================================
+// ASIX STUDIO OFFICIAL — Halaman Home Publik
+// Hero 3 Preset, Video Promo YouTube API (Autoplay Mute + Toggle Suara),
+// Sorotan Academy/Store/Library/Today, Marquee Testimoni & FAQ Accordion
+// =============================================================================
+
+import { getSiteSettings } from "./theme.js";
+import { isActiveMember, isSuperAdmin } from "./auth.js";
+import { fetchPublicCollection } from "./firebase.js";
+import { escapeHtml, formatRupiah, extractYouTubeId, showToast } from "./utils.js";
+
+let showcaseTimer = null;
+let ytPlayerInstance = null;
+let ytApiLoadingPromise = null;
+
+// Data placeholder elegan apabila koleksi Firestore belum diisi di Tahap 2-4
+const SAMPLE_MODULS = [
+  {
+    id: "MOD-SAMPLE-1",
+    nama_modul: "Fundamental AI Content & Prompting",
+    deskripsi: "Kuasai alur produksi konten visual & video AI pendek dari ide sampai siap upload.",
+    harga_normal: 249000,
+    harga_promo: 149000,
+    cover_url: "",
+    isSample: true
+  },
+  {
+    id: "MOD-SAMPLE-2",
+    nama_modul: "Bangun Web App Hybrid Tanpa Ribet",
+    deskripsi: "Rancang aplikasi web modern dengan database real-time, PWA, dan deploy instan ke Vercel.",
+    harga_normal: 349000,
+    harga_promo: 199000,
+    cover_url: "",
+    isSample: true
+  },
+  {
+    id: "MOD-SAMPLE-3",
+    nama_modul: "Otomasi Workflow & Produk Digital",
+    deskripsi: "Ubah keahlian teknis menjadi template white-label dan aset digital siap jual.",
+    harga_normal: 299000,
+    harga_promo: 179000,
+    cover_url: "",
+    isSample: true
+  }
+];
+
+const SAMPLE_PRODUCTS = [
+  {
+    id: "PRD-SAMPLE-1",
+    nama: "Bundle Skill AI Asix Studio",
+    kategori: "Skill AI",
+    deskripsi: "Paket skill siap pakai untuk riset konten, naskah video pendek, dan arsitektur web app.",
+    harga_normal: 199000,
+    harga_promo: 99000,
+    cover_url: "",
+    isSample: true
+  },
+  {
+    id: "PRD-SAMPLE-2",
+    nama: "Template Web App UMKM & POS",
+    kategori: "Template Web App",
+    deskripsi: "Template kasir, katalog produk, QRIS, dan cetak struk 58mm/A4 siap kustomisasi.",
+    harga_normal: 299000,
+    harga_promo: 149000,
+    cover_url: "",
+    isSample: true
+  },
+  {
+    id: "PRD-SAMPLE-3",
+    nama: "Starter Kit Konten Kreator AI",
+    kategori: "Aset & Video",
+    deskripsi: "Koleksi blueprint storyboard, preset motion, dan panduan produksi tutorial cepat.",
+    harga_normal: 149000,
+    harga_promo: 79000,
+    cover_url: "",
+    isSample: true
+  }
+];
+
+const SAMPLE_LIBRARY = [
+  {
+    id: "LIB-1",
+    judul: "Panduan Memilih Stack Web App Cepat & Gratis",
+    ringkasan: "Perbandingan ringkas arsitektur modern untuk website bisnis dan portal member.",
+    kategori: "Panduan",
+    akses: "publik",
+    cover_url: ""
+  },
+  {
+    id: "LIB-2",
+    judul: "Blueprint Prompt Visual Konsisten 9:16",
+    ringkasan: "Struktur prompt adegan Hook, Isi, dan CTA agar karakter visual tetap konsisten.",
+    kategori: "AI Prompt",
+    akses: "member_only",
+    cover_url: ""
+  },
+  {
+    id: "LIB-3",
+    judul: "Checklist Launch Aplikasi PWA di HP",
+    ringkasan: "Langkah verifikasi icon, manifest, dan performa ringan sebelum rilis ke pengguna.",
+    kategori: "Web App",
+    akses: "publik",
+    cover_url: ""
+  }
+];
+
+const SAMPLE_TODAY = [
+  {
+    id: "TDY-1",
+    judul: "Selamat Datang di Website Resmi ASIX STUDIO Official",
+    ringkasan: "Kini Asix Academy, Asix Store, Library, dan Tools hadir menyatu dalam satu domain cepat.",
+    kategori: "Pengumuman",
+    akses: "publik",
+    cover_url: ""
+  },
+  {
+    id: "TDY-2",
+    judul: "Sistem Login Google Whitelist Resmi Aktif",
+    ringkasan: "Member cukup klik Masuk dengan Google tanpa repot menghafal password tambahan.",
+    kategori: "Update Sistem",
+    akses: "publik",
+    cover_url: ""
+  },
+  {
+    id: "TDY-3",
+    judul: "Roadmap Rilis Modul & Katalog Produk Digital",
+    ringkasan: "Pantau terus halaman Asix Today untuk info rilis modul baru dan promo bundle eksklusif.",
+    kategori: "Roadmap",
+    akses: "publik",
+    cover_url: ""
+  }
+];
+
+const SAMPLE_TESTIMONIALS = [
+  {
+    nama: "Raka Pratama",
+    asal: "Kreator & Pemilik UMKM",
+    isi: "Materi di Asix Academy runtut banget. Dari yang awalnya bingung mulai dari mana, sekarang sudah punya web app sendiri yang live di Vercel."
+  },
+  {
+    nama: "Dina Lestari",
+    asal: "Digital Marketer",
+    isi: "Koleksi tools dan template di ASIX STUDIO menghemat waktu kerja berjam-jam. Tinggal sesuaikan dengan kebutuhan brand langsung jalan."
+  },
+  {
+    nama: "Budi Santoso",
+    asal: "Freelance Developer",
+    isi: "Suka banget sama arsitekturnya yang bersih dan cepat. Support dari tim ASIX STUDIO juga responsif setiap ada kendala."
+  }
+];
+
+const SAMPLE_FAQS = [
+  {
+    pertanyaan: "Bagaimana cara mengakses kelas di Asix Academy?",
+    jawaban: "Pengunjung bisa melihat katalog kelas dan materi preview secara gratis. Untuk membuka seluruh materi penuh, silakan daftar kelas dan login menggunakan tombol Masuk dengan Google memakai email Gmail yang telah diaktifkan Admin."
+  },
+  {
+    pertanyaan: "Apakah saya perlu membuat password baru untuk login?",
+    jawaban: "Tidak perlu. ASIX STUDIO Official menggunakan Google Sign-In OAuth resmi yang langsung memverifikasi akun Gmail terdaftar Anda sehingga lebih aman dan praktis."
+  },
+  {
+    pertanyaan: "Bagaimana cara membeli produk digital di Asix Store?",
+    jawaban: "Pilih produk digital yang diinginkan di menu Asix Store, tambahkan ke keranjang, lalu selesaikan checkout melalui QRIS atau transfer bank dan konfirmasi langsung ke WhatsApp resmi 0851-1314-8357."
+  },
+  {
+    pertanyaan: "Apakah website ini bisa dibuka dan diinstal di HP?",
+    jawaban: "Ya! Tampilan ASIX STUDIO Official sudah dirancang responsif untuk laptop maupun HP (dilengkapi Bottom Navigation) serta mendukung instalasi sebagai PWA."
+  },
+  {
+    pertanyaan: "Jika butuh bantuan, ke mana saya harus menghubungi Admin?",
+    jawaban: "Anda dapat langsung menghubungi WhatsApp resmi ASIX STUDIO di nomor 0851-1314-8357 pada jam layanan Senin–Minggu pukul 08.00–21.00 WIB."
+  }
+];
+
+function buildAnimatedHeadlineHtml(titleText, animType) {
+  const safeText = titleText || "Bangun Skill AI & Web App Modern Bersama ASIX STUDIO";
+  if (animType === "wave-loop") {
+    const words = safeText.split(/\s+/).filter(Boolean);
+    const total = words.length;
+    return words
+      .map((word, idx) => {
+        const isAccent = idx >= Math.max(0, total - 2);
+        return `<span class="hero-word ${isAccent ? "hero-word-accent" : ""}" style="--wi:${idx}">${escapeHtml(word)}</span>`;
+      })
+      .join(" ");
+  }
+  return escapeHtml(safeText);
+}
+
+function renderHeroSection(settings, counts) {
+  const style = settings.hero_style || "split";
+  const anim = settings.hero_animation || "wave-loop";
+  const titleHtml = buildAnimatedHeadlineHtml(settings.hero_title, anim);
+  const subtitle = escapeHtml(settings.hero_subtitle);
+
+  if (style === "spotlight") {
+    return `
+      <section class="hero-section">
+        <div class="container">
+          <div class="hero-spotlight">
+            <span class="eyebrow-pill"><span class="pulse-dot"></span> Ekosistem Digital All-in-One</span>
+            <h1 class="hero-title anim-${escapeHtml(anim)}">${titleHtml}</h1>
+            <p class="hero-subtitle">${subtitle}</p>
+            <div class="hero-cta-row">
+              <a href="#/academy" class="btn btn-primary">Mulai di Asix Academy →</a>
+              <a href="#/store" class="btn btn-secondary">Kunjungi Asix Store</a>
+            </div>
+            <div class="spotlight-cards">
+              <a href="#/academy" class="spotlight-mini">
+                <span class="badge badge-member">🎓 Asix Academy</span>
+                <strong>Belajar Terstruktur &amp; Praktis</strong>
+                <p>Materi video, file praktik, dan pelacakan progres belajar real-time.</p>
+              </a>
+              <a href="#/store" class="spotlight-mini">
+                <span class="badge badge-public">🛒 Asix Store</span>
+                <strong>Produk Digital Siap Pakai</strong>
+                <p>Skill AI, template web app hybrid, dan aset kreator siap deploy.</p>
+              </a>
+              <a href="#/tools" class="spotlight-mini">
+                <span class="badge badge-member">🛠️ Library &amp; Tools</span>
+                <strong>Referensi &amp; Utilitas Resmi</strong>
+                <p>Akses panduan publik hingga tools eksklusif khusus Member Asix.</p>
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+    `;
+  }
+
+  if (style === "bento") {
+    return `
+      <section class="hero-section">
+        <div class="container">
+          <div class="hero-bento">
+            <div class="bento-main">
+              <span class="eyebrow-pill"><span class="pulse-dot"></span> ASIX STUDIO Official</span>
+              <h1 class="hero-title anim-${escapeHtml(anim)}">${titleHtml}</h1>
+              <p class="hero-subtitle">${subtitle}</p>
+              <div class="hero-cta-row">
+                <a href="#/academy" class="btn btn-primary">Mulai di Asix Academy →</a>
+                <a href="#/store" class="btn btn-secondary">Kunjungi Asix Store</a>
+              </div>
+            </div>
+            <div class="bento-side">
+              <a href="#/academy" class="bento-tile">
+                <span class="bento-num">${counts.moduls || "11+"}</span>
+                <div>
+                  <strong>Modul Asix Academy</strong>
+                  <small>Preview publik &amp; progres otomatis</small>
+                </div>
+              </a>
+              <a href="#/store" class="bento-tile">
+                <span class="bento-num">${counts.products || "10+"}</span>
+                <div>
+                  <strong>Produk Digital</strong>
+                  <small>Skill AI &amp; template siap jual</small>
+                </div>
+              </a>
+              <a href="#/tools" class="bento-tile wide">
+                <span class="badge badge-member" style="width:fit-content;">✦ Sorotan Ekosistem</span>
+                <div style="margin-top:12px;">
+                  <strong>1 Pintu: Academy, Store, Library &amp; Tools</strong>
+                  <small>Cepat (&lt; 0,5 detik), responsif di laptop &amp; HP, siap instal PWA.</small>
+                </div>
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+    `;
+  }
+
+  // Default: PRESET 1 — SPLIT SHOWCASE
+  return `
+    <section class="hero-section">
+      <div class="container">
+        <div class="hero-split">
+          <div>
+            <span class="eyebrow-pill"><span class="pulse-dot"></span> ASIX STUDIO Official</span>
+            <h1 class="hero-title anim-${escapeHtml(anim)}">${titleHtml}</h1>
+            <p class="hero-subtitle">${subtitle}</p>
+            <div class="hero-cta-row">
+              <a href="#/academy" class="btn btn-primary">Mulai di Asix Academy →</a>
+              <a href="#/store" class="btn btn-secondary">Kunjungi Asix Store</a>
+            </div>
+            <div class="hero-metrics">
+              <div class="hero-metric">
+                <strong>&lt; 0,5 dtk</strong>
+                <span>Akses Super Cepat</span>
+              </div>
+              <div class="hero-metric">
+                <strong>Google OAuth</strong>
+                <span>Login Aman Anti-Ribet</span>
+              </div>
+              <div class="hero-metric">
+                <strong>All-in-One</strong>
+                <span>Academy + Store + Tools</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="showcase-stage" id="heroShowcaseStage">
+            <div id="heroShowcaseContent" class="showcase-slides"></div>
+            <div class="showcase-dots" id="heroShowcaseDots">
+              <button type="button" class="showcase-dot active" data-slide="0" aria-label="Slide 1"></button>
+              <button type="button" class="showcase-dot" data-slide="1" aria-label="Slide 2"></button>
+              <button type="button" class="showcase-dot" data-slide="2" aria-label="Slide 3"></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  `;
+}
+
+function mountSplitShowcaseCarousel() {
+  const container = document.getElementById("heroShowcaseContent");
+  if (!container) return;
+
+  const slides = [
+    {
+      tag: "🎓 Asix Academy (LMS)",
+      title: "Kurikulum AI & Web App Terstruktur",
+      desc: "Akses materi video, modul praktik, mode preview publik, serta checklist progres belajar otomatis di setiap perangkat.",
+      ctaText: "Jelajahi Modul →",
+      ctaHref: "#/academy"
+    },
+    {
+      tag: "🛒 Asix Store Terintegrasi",
+      title: "Skill AI & Template Web App Siap Pakai",
+      desc: "Checkout cepat via QRIS/Transfer dalam satu website lengkap dengan kode lacak pesanan dan invoice digital.",
+      ctaText: "Buka Asix Store →",
+      ctaHref: "#/store"
+    },
+    {
+      tag: "🛠️ Library, Today & Tools",
+      title: "Pusat Referensi & Update Resmi ASIX",
+      desc: "Baca artikel publik gratis hingga koleksi tools dan skill eksklusif khusus Member Asix yang selalu diperbarui.",
+      ctaText: "Lihat Asix Tools →",
+      ctaHref: "#/tools"
+    }
+  ];
+
+  let activeIdx = 0;
+
+  const renderSlide = (idx) => {
+    const s = slides[idx];
+    container.innerHTML = `
+      <div>
+        <span class="showcase-tag">${escapeHtml(s.tag)}</span>
+        <h3 class="showcase-card-title">${escapeHtml(s.title)}</h3>
+        <p class="showcase-card-desc">${escapeHtml(s.desc)}</p>
+      </div>
+      <div>
+        <a href="${s.ctaHref}" class="btn btn-secondary btn-sm">${escapeHtml(s.ctaText)}</a>
+      </div>
+    `;
+    document.querySelectorAll("#heroShowcaseDots .showcase-dot").forEach((dot, i) => {
+      dot.classList.toggle("active", i === idx);
+    });
+  };
+
+  renderSlide(0);
+
+  document.querySelectorAll("#heroShowcaseDots .showcase-dot").forEach((dot) => {
+    dot.addEventListener("click", () => {
+      activeIdx = Number(dot.dataset.slide) || 0;
+      renderSlide(activeIdx);
+    });
+  });
+
+  if (showcaseTimer) clearInterval(showcaseTimer);
+  showcaseTimer = setInterval(() => {
+    if (!document.getElementById("heroShowcaseContent")) {
+      clearInterval(showcaseTimer);
+      return;
+    }
+    activeIdx = (activeIdx + 1) % slides.length;
+    renderSlide(activeIdx);
+  }, 5200);
+}
+
+function renderPromoVideoSection(settings) {
+  const pv = settings.promo_video || {};
+  if (pv.enabled === false) return "";
+
+  const ytId = extractYouTubeId(pv.youtube_url);
+  const targetRoute = pv.cta_target ? `#/${pv.cta_target.replace(/^#?\/?/, "")}` : "#/academy";
+  const ctaText = pv.cta_text || "Mulai di Asix Academy";
+  const title = pv.title || "Kenalan dengan Ekosistem ASIX STUDIO";
+  const desc = pv.description || "Tonton cuplikan singkat bagaimana Asix Academy, Asix Store, dan koleksi Skill AI kami membantu kamu berkarya lebih cepat.";
+
+  return `
+    <section class="promo-video-section">
+      <div class="container">
+        <div class="promo-video-shell">
+          <div class="video-frame-16x9">
+            ${
+              ytId
+                ? `
+                  <div id="ytPromoPlayer" data-ytid="${escapeHtml(ytId)}"></div>
+                  <button id="btnTogglePromoSound" class="sound-toggle-btn" type="button">
+                    🔇 Nyalakan Suara
+                  </button>
+                `
+                : `
+                  <div class="video-placeholder-stage">
+                    <div class="play-emblem" aria-hidden="true">▶</div>
+                    <strong>Video Promosi ASIX STUDIO (16:9)</strong>
+                    <p>
+                      Slot video YouTube Autoplay (Mute + Tombol 1-Klik Suara) sudah aktif.
+                      ${isSuperAdmin() ? 'Klik <strong>Pengaturan Admin</strong> untuk menempelkan link YouTube kapan saja.' : 'Segera hadir cuplikan video terbaru dari ASIX STUDIO.'}
+                    </p>
+                  </div>
+                `
+            }
+          </div>
+
+          <div class="promo-copy">
+            <span class="eyebrow-pill">🎬 Video Sorotan</span>
+            <h2>${escapeHtml(title)}</h2>
+            <p>${escapeHtml(desc)}</p>
+            <div style="display:flex;flex-wrap:wrap;gap:10px;">
+              <a href="${escapeHtml(targetRoute)}" class="btn btn-primary btn-sm">${escapeHtml(ctaText)} →</a>
+              ${isSuperAdmin() ? `<a href="#/admin" class="btn btn-ghost btn-sm">⚙️ Atur Video</a>` : ""}
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  `;
+}
+
+function loadYouTubeIframeAPI() {
+  if (window.YT && window.YT.Player) return Promise.resolve(window.YT);
+  if (ytApiLoadingPromise) return ytApiLoadingPromise;
+
+  ytApiLoadingPromise = new Promise((resolve) => {
+    const prevCallback = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => {
+      if (typeof prevCallback === "function") prevCallback();
+      resolve(window.YT);
+    };
+    const tag = document.createElement("script");
+    tag.src = "https://www.youtube.com/iframe_api";
+    document.head.appendChild(tag);
+  });
+
+  return ytApiLoadingPromise;
+}
+
+async function mountYouTubePromoPlayer() {
+  const host = document.getElementById("ytPromoPlayer");
+  const toggleBtn = document.getElementById("btnTogglePromoSound");
+  if (!host || !toggleBtn) return;
+
+  const videoId = host.dataset.ytid;
+  if (!videoId) return;
+
+  if (ytPlayerInstance && typeof ytPlayerInstance.destroy === "function") {
+    try { ytPlayerInstance.destroy(); } catch {}
+    ytPlayerInstance = null;
+  }
+
+  const YT = await loadYouTubeIframeAPI();
+  if (!document.getElementById("ytPromoPlayer")) return;
+
+  let isMuted = true;
+
+  ytPlayerInstance = new YT.Player("ytPromoPlayer", {
+    videoId,
+    playerVars: {
+      autoplay: 1,
+      mute: 1,
+      loop: 1,
+      playlist: videoId,
+      controls: 1,
+      rel: 0,
+      modestbranding: 1,
+      playsinline: 1
+    },
+    events: {
+      onReady: (event) => {
+        event.target.mute();
+        event.target.playVideo();
+      }
+    }
+  });
+
+  toggleBtn.addEventListener("click", () => {
+    if (!ytPlayerInstance || typeof ytPlayerInstance.unMute !== "function") return;
+    if (isMuted) {
+      ytPlayerInstance.unMute();
+      ytPlayerInstance.setVolume(100);
+      ytPlayerInstance.playVideo();
+      isMuted = false;
+      toggleBtn.textContent = "🔊 Matikan Suara";
+    } else {
+      ytPlayerInstance.mute();
+      isMuted = true;
+      toggleBtn.textContent = "🔇 Nyalakan Suara";
+    }
+  });
+}
+
+function renderCoverHtml(coverUrl, fallbackIcon, fallbackLabel) {
+  if (coverUrl) {
+    return `<img src="${escapeHtml(coverUrl)}" alt="${escapeHtml(fallbackLabel)}" loading="lazy" />`;
+  }
+  return `
+    <div class="cover-placeholder">
+      <span class="cover-icon" aria-hidden="true">${fallbackIcon}</span>
+      <span>${escapeHtml(fallbackLabel)}</span>
+    </div>
+  `;
+}
+
+function renderModulsBlock(moduls) {
+  const list = (moduls.length > 0 ? moduls : SAMPLE_MODULS).slice(0, 6);
+  const usingSample = moduls.length === 0;
+
+  return `
+    <section class="home-section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow-pill">🎓 Asix Academy</span>
+            <h2>Sorotan Modul Unggulan</h2>
+            <p>${usingSample ? "Pratinjau katalog kelas — data modul live segera terhubung di Tahap 2." : "Pelajari langkah demi langkah dengan progres belajar tersimpan otomatis."}</p>
+          </div>
+          <a href="#/academy" class="btn btn-secondary btn-sm">Lihat Semua Modul →</a>
+        </div>
+
+        <div class="cards-grid-3">
+          ${list
+            .map((m) => `
+              <article class="media-card">
+                <div class="media-cover">
+                  ${renderCoverHtml(m.cover_url, "🎓", m.nama_modul)}
+                  <div class="cover-badges">
+                    <span class="badge badge-locked">${usingSample ? "✦ Pratinjau" : "🔒 Preview Tersedia"}</span>
+                  </div>
+                </div>
+                <div class="media-body">
+                  <h3>${escapeHtml(m.nama_modul)}</h3>
+                  <p>${escapeHtml(m.deskripsi || "Modul terstruktur ASIX STUDIO.")}</p>
+                  <div class="price-row">
+                    ${m.harga_normal ? `<span class="price-strike">${formatRupiah(m.harga_normal)}</span>` : ""}
+                    <span class="price-now">${formatRupiah(m.harga_promo || m.harga_normal || 0)}</span>
+                  </div>
+                  <a href="#/academy" class="btn btn-primary btn-sm">Preview &amp; Detail Modul</a>
+                </div>
+              </article>
+            `)
+            .join("")}
+        </div>
+      </div>
+    </section>
+  `;
+}
+
+function renderStoreBlock(products) {
+  const list = (products.length > 0 ? products : SAMPLE_PRODUCTS).slice(0, 6);
+  const usingSample = products.length === 0;
+
+  return `
+    <section class="home-section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow-pill">🛒 Asix Store</span>
+            <h2>Produk Digital Terpopuler</h2>
+            <p>${usingSample ? "Etalase produk digital terintegrasi — checkout & keranjang aktif penuh di Tahap 4." : "Skill AI, template web app, dan aset siap pakai tanpa pindah website."}</p>
+          </div>
+          <a href="#/store" class="btn btn-secondary btn-sm">Buka Asix Store →</a>
+        </div>
+
+        <div class="cards-grid-3">
+          ${list
+            .map((p) => `
+              <article class="media-card">
+                <div class="media-cover">
+                  ${renderCoverHtml(p.cover_url, "⚡", p.nama)}
+                  <div class="cover-badges">
+                    <span class="badge badge-member">${escapeHtml(p.kategori || "Produk Digital")}</span>
+                  </div>
+                </div>
+                <div class="media-body">
+                  <h3>${escapeHtml(p.nama)}</h3>
+                  <p>${escapeHtml(p.deskripsi || "Produk digital resmi ASIX STUDIO.")}</p>
+                  <div class="price-row">
+                    ${p.harga_normal ? `<span class="price-strike">${formatRupiah(p.harga_normal)}</span>` : ""}
+                    <span class="price-now">${formatRupiah(p.harga_promo || p.harga_normal || 0)}</span>
+                  </div>
+                  <a href="#/store" class="btn btn-secondary btn-sm">Lihat di Asix Store →</a>
+                </div>
+              </article>
+            `)
+            .join("")}
+        </div>
+      </div>
+    </section>
+  `;
+}
+
+function renderContentStrip({ badge, title, subtitle, route, items, icon }) {
+  return `
+    <section class="home-section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow-pill">${badge}</span>
+            <h2>${escapeHtml(title)}</h2>
+            <p>${escapeHtml(subtitle)}</p>
+          </div>
+          <a href="#/${route}" class="btn btn-secondary btn-sm">Lihat Semua →</a>
+        </div>
+        <div class="cards-grid-3">
+          ${items
+            .slice(0, 3)
+            .map((item) => {
+              const isMemberOnly = item.akses === "member_only";
+              return `
+                <article class="media-card">
+                  <div class="media-cover">
+                    ${renderCoverHtml(item.cover_url, icon, item.judul)}
+                    <div class="cover-badges">
+                      <span class="badge">${escapeHtml(item.kategori || "Info")}</span>
+                      <span class="badge ${isMemberOnly ? "badge-member" : "badge-public"}">
+                        ${isMemberOnly ? "🔒 Khusus Member" : "🌐 Publik"}
+                      </span>
+                    </div>
+                  </div>
+                  <div class="media-body">
+                    <h3>${escapeHtml(item.judul)}</h3>
+                    <p>${escapeHtml(item.ringkasan || "")}</p>
+                    <a href="#/${route}" class="btn btn-ghost btn-sm">Baca Selengkapnya →</a>
+                  </div>
+                </article>
+              `;
+            })
+            .join("")}
+        </div>
+      </div>
+    </section>
+  `;
+}
+
+function renderTestimonialsBlock(testimonials) {
+  const list = testimonials.length > 0 ? testimonials : SAMPLE_TESTIMONIALS;
+  const useMarquee = list.length >= 3;
+
+  const cardsHtml = list
+    .map((t) => `
+      <article class="testi-card">
+        <p class="testi-quote">“${escapeHtml(t.isi)}”</p>
+        <div class="testi-author">
+          <strong>${escapeHtml(t.nama)}</strong>
+          <small>${escapeHtml(t.asal || "Member Asix")}</small>
+        </div>
+      </article>
+    `)
+    .join("");
+
+  return `
+    <section class="home-section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow-pill">💬 Kata Mereka</span>
+            <h2>Testimoni Member Asix</h2>
+            <p>Pengalaman nyata dari rekan-rekan yang bertumbuh bersama ASIX STUDIO.</p>
+          </div>
+          ${
+            isActiveMember()
+              ? `<button id="btnHomeWriteTesti" class="btn btn-primary btn-sm" type="button">✍️ Tulis Testimoni</button>`
+              : ""
+          }
+        </div>
+
+        ${
+          useMarquee
+            ? `<div class="testi-marquee-wrap"><div class="testi-marquee-track">${cardsHtml}${cardsHtml}</div></div>`
+            : `<div class="testi-grid">${cardsHtml}</div>`
+        }
+      </div>
+    </section>
+  `;
+}
+
+function renderFaqBlock(faqs) {
+  const list = (faqs.length > 0 ? faqs : SAMPLE_FAQS).slice(0, 5);
+
+  return `
+    <section class="home-section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <span class="eyebrow-pill">❓ Pertanyaan Umum</span>
+            <h2>FAQ ASIX STUDIO</h2>
+            <p>Jawaban cepat untuk hal-hal yang paling sering ditanyakan.</p>
+          </div>
+          <a href="#/faq" class="btn btn-secondary btn-sm">Lihat Semua FAQ →</a>
+        </div>
+
+        <div class="faq-list" id="homeFaqList">
+          ${list
+            .map((f, idx) => `
+              <div class="faq-item ${idx === 0 ? "open" : ""}">
+                <button type="button" class="faq-trigger" aria-expanded="${idx === 0 ? "true" : "false"}">
+                  <span>${escapeHtml(f.pertanyaan)}</span>
+                  <span class="faq-chevron" aria-hidden="true">▾</span>
+                </button>
+                <div class="faq-answer">
+                  <div class="faq-answer-inner">${escapeHtml(f.jawaban)}</div>
+                </div>
+              </div>
+            `)
+            .join("")}
+        </div>
+      </div>
+    </section>
+  `;
+}
+
+export function cleanupHomeView() {
+  if (showcaseTimer) {
+    clearInterval(showcaseTimer);
+    showcaseTimer = null;
+  }
+  if (ytPlayerInstance && typeof ytPlayerInstance.destroy === "function") {
+    try { ytPlayerInstance.destroy(); } catch {}
+    ytPlayerInstance = null;
+  }
+}
+
+export async function renderHomePage(mountEl) {
+  cleanupHomeView();
+  const settings = getSiteSettings();
+
+  // Muat data publik secara paralel (bebas error permission & composite index)
+  const [modulsRaw, productsRaw, contentsRaw, testiRaw, faqsRaw] = await Promise.all([
+    fetchPublicCollection("moduls"),
+    fetchPublicCollection("products"),
+    fetchPublicCollection("contents", "akses", "publik"),
+    fetchPublicCollection("testimonials", "status", "terbit"),
+    fetchPublicCollection("faqs")
+  ]);
+
+  const moduls = modulsRaw
+    .filter((m) => m.status !== "nonaktif")
+    .sort((a, b) => (Number(a.urutan) || 999) - (Number(b.urutan) || 999));
+
+  const products = productsRaw
+    .filter((p) => p.status !== "nonaktif")
+    .sort((a, b) => (Number(a.urutan) || 999) - (Number(b.urutan) || 999));
+
+  const libraryItems = contentsRaw.filter((c) => c.panel === "library" && c.status === "terbit");
+  const todayItems = contentsRaw.filter((c) => c.panel === "today" && c.status === "terbit");
+
+  const faqs = faqsRaw
+    .filter((f) => f.status !== "nonaktif" && !f.modul_id)
+    .sort((a, b) => (Number(a.urutan) || 999) - (Number(b.urutan) || 999));
+
+  mountEl.innerHTML = `
+    ${renderHeroSection(settings, { moduls: moduls.length, products: products.length })}
+    ${renderPromoVideoSection(settings)}
+    ${renderModulsBlock(moduls)}
+    ${renderStoreBlock(products)}
+    ${renderContentStrip({
+      badge: "📚 Asix Library",
+      title: "Referensi & Panduan Terbaru",
+      subtitle: "Kartu visual panduan belajar publik dan referensi eksklusif member.",
+      route: "library",
+      items: libraryItems.length > 0 ? libraryItems : SAMPLE_LIBRARY,
+      icon: "📚"
+    })}
+    ${renderContentStrip({
+      badge: "📰 Asix Today",
+      title: "Update & Pengumuman Terbaru",
+      subtitle: "Kabar terbaru seputar rilis fitur, modul, dan promo ASIX STUDIO.",
+      route: "today",
+      items: todayItems.length > 0 ? todayItems : SAMPLE_TODAY,
+      icon: "📰"
+    })}
+    ${renderTestimonialsBlock(testiRaw)}
+    ${renderFaqBlock(faqs)}
+  `;
+
+  mountSplitShowcaseCarousel();
+  mountYouTubePromoPlayer();
+
+  // FAQ Accordion interaksi
+  document.querySelectorAll("#homeFaqList .faq-trigger").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const item = btn.closest(".faq-item");
+      const isOpen = item.classList.toggle("open");
+      btn.setAttribute("aria-expanded", String(isOpen));
+    });
+  });
+
+  // Tombol tulis testimoni (aktif penuh di Tahap 3)
+  document.getElementById("btnHomeWriteTesti")?.addEventListener("click", () => {
+    showToast("Form kirim testimoni member akan diaktifkan penuh pada Tahap 3.", "info");
+  });
+}
