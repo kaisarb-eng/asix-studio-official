@@ -324,6 +324,169 @@ export async function swapSortOrder(colName, itemA, itemB, modulIdForSync = null
   }
 }
 
+
+// =============================================================================
+// ASIX ACADEMY — PROGRESS BELAJAR DINAMIS & LOADER MATERI AMAN (TAHAP 2B)
+// =============================================================================
+
+/**
+ * Mengambil progress belajar 1 modul untuk email tertentu (direct getDoc sesuai Rules).
+ */
+export async function fetchUserProgressForModul(email, modulId) {
+  const normalized = String(email || "").trim().toLowerCase();
+  if (!normalized || !modulId) {
+    return { completed_materi_ids: [], updated_ms: 0 };
+  }
+  try {
+    const snap = await getDoc(doc(db, "progress", `${normalized}__${modulId}`));
+    if (!snap.exists()) return { completed_materi_ids: [], updated_ms: 0 };
+    const data = snap.data();
+    return {
+      completed_materi_ids: Array.isArray(data.completed_materi_ids) ? data.completed_materi_ids : [],
+      updated_ms: typeof data.updated_at?.toMillis === "function" ? data.updated_at.toMillis() : 0
+    };
+  } catch (err) {
+    console.warn("Info baca progress modul:", modulId, err.code || err.message);
+    return { completed_materi_ids: [], updated_ms: 0 };
+  }
+}
+
+/**
+ * Mengambil progress beberapa modul sekaligus via direct getDoc (100% patuh Security Rules).
+ */
+export async function fetchUserProgressMap(email, modulIds = []) {
+  const map = new Map();
+  const normalized = String(email || "").trim().toLowerCase();
+  if (!normalized || !Array.isArray(modulIds) || modulIds.length === 0) return map;
+
+  const uniqueIds = [...new Set(modulIds.filter(Boolean))];
+  const results = await Promise.all(
+    uniqueIds.map(async (mid) => [mid, await fetchUserProgressForModul(normalized, mid)])
+  );
+  results.forEach(([mid, prog]) => map.set(mid, prog));
+  return map;
+}
+
+/**
+ * Menyimpan daftar materi selesai untuk 1 modul (docId: {email}__{modulId}).
+ */
+export async function saveUserProgress(email, modulId, completedIds = []) {
+  const normalized = String(email || "").trim().toLowerCase();
+  if (!normalized || !modulId) throw new Error("Sesi login tidak valid untuk menyimpan progress.");
+
+  const uniqueIds = [...new Set(completedIds.filter(Boolean))];
+  await setDoc(
+    doc(db, "progress", `${normalized}__${modulId}`),
+    {
+      email: normalized,
+      modul_id: modulId,
+      completed_materi_ids: uniqueIds,
+      updated_at: serverTimestamp()
+    },
+    { merge: true }
+  );
+}
+
+/**
+ * Mengambil daftar materi lengkap untuk Pemilik Modul atau Super Admin.
+ */
+export async function fetchFullMaterisForOwner(modulId) {
+  const q = query(collection(db, "materis"), where("modul_id", "==", modulId));
+  const snap = await getDocs(q);
+  return snap.docs
+    .map((d) => {
+      const data = d.data();
+      return {
+        id: d.id,
+        ...data,
+        created_ms: typeof data.created_at?.toMillis === "function" ? data.created_at.toMillis() : 0,
+        locked: false
+      };
+    })
+    .filter((m) => m.status !== "nonaktif")
+    .sort((a, b) => (Number(a.urutan) || 999) - (Number(b.urutan) || 999));
+}
+
+/**
+ * Mengambil daftar kurikulum publik untuk pengunjung/belum beli:
+ * - Judul & Bab terkunci diambil dari `modul.curriculum_summary` (tanpa URL).
+ * - Materi bertanda `is_preview = true` diambil via direct `getDoc` (diizinkan Rules).
+ */
+export async function fetchPreviewCurriculumForGuest(modul) {
+  const summary = Array.isArray(modul?.curriculum_summary) ? modul.curriculum_summary : [];
+
+  if (summary.length > 0) {
+    const sorted = [...summary].sort((a, b) => (Number(a.urutan) || 999) - (Number(b.urutan) || 999));
+    const previewDocs = new Map();
+
+    const previewItems = sorted.filter((item) => item.is_preview === true);
+    await Promise.all(
+      previewItems.map(async (item) => {
+        try {
+          const snap = await getDoc(doc(db, "materis", item.id));
+          if (snap.exists()) {
+            const d = snap.data();
+            if (d.status !== "nonaktif") {
+              previewDocs.set(item.id, {
+                id: snap.id,
+                ...d,
+                created_ms: typeof d.created_at?.toMillis === "function" ? d.created_at.toMillis() : (item.created_ms || 0),
+                locked: false
+              });
+            }
+          }
+        } catch (err) {
+          console.warn("Info baca materi preview:", item.id, err.code || err.message);
+        }
+      })
+    );
+
+    return sorted.map((item) => {
+      if (item.is_preview && previewDocs.has(item.id)) {
+        return previewDocs.get(item.id);
+      }
+      return {
+        id: item.id,
+        modul_id: modul.id,
+        bagian: item.bagian || "Bab Utama",
+        judul: item.judul || "Materi Terkunci",
+        tipe: item.tipe || "video",
+        urutan: Number(item.urutan) || 1,
+        is_preview: false,
+        url: "",
+        deskripsi: "",
+        created_ms: item.created_ms || 0,
+        locked: true
+      };
+    });
+  }
+
+  // Fallback jika modul belum memiliki curriculum_summary
+  try {
+    const q = query(
+      collection(db, "materis"),
+      where("modul_id", "==", modul.id),
+      where("is_preview", "==", true)
+    );
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => {
+        const data = d.data();
+        return {
+          id: d.id,
+          ...data,
+          created_ms: typeof data.created_at?.toMillis === "function" ? data.created_at.toMillis() : 0,
+          locked: false
+        };
+      })
+      .filter((m) => m.status !== "nonaktif")
+      .sort((a, b) => (Number(a.urutan) || 999) - (Number(b.urutan) || 999));
+  } catch (err) {
+    console.warn("Fallback preview materi:", err.code || err.message);
+    return [];
+  }
+}
+
 export {
   collection,
   doc,

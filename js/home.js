@@ -5,7 +5,7 @@
 // =============================================================================
 
 import { getSiteSettings } from "./theme.js";
-import { isActiveMember, isSuperAdmin } from "./auth.js";
+import { isActiveMember, isSuperAdmin, getAuthState } from "./auth.js";
 import { fetchPublicCollection } from "./firebase.js";
 import { escapeHtml, formatRupiah, extractYouTubeId, showToast } from "./utils.js";
 
@@ -519,6 +519,9 @@ function renderCoverHtml(coverUrl, fallbackIcon, fallbackLabel) {
 function renderModulsBlock(moduls) {
   const list = (moduls.length > 0 ? moduls : SAMPLE_MODULS).slice(0, 6);
   const usingSample = moduls.length === 0;
+  const member = getAuthState().member;
+  const ownedSet = new Set(Array.isArray(member?.modul_ids) ? member.modul_ids : []);
+  const adminMode = isSuperAdmin();
 
   return `
     <section class="home-section">
@@ -527,36 +530,50 @@ function renderModulsBlock(moduls) {
           <div>
             <span class="eyebrow-pill">🎓 Asix Academy</span>
             <h2>Sorotan Modul Unggulan</h2>
-            <p>${usingSample ? "Pratinjau katalog kelas — data modul live segera terhubung di Tahap 2." : "Pelajari langkah demi langkah dengan progres belajar tersimpan otomatis."}</p>
+            <p>${usingSample ? "Pratinjau katalog kelas — tambahkan modul di Panel Super Admin agar langsung tampil di sini." : "Pelajari langkah demi langkah dengan progres belajar tersimpan otomatis."}</p>
           </div>
           <a href="#/academy" class="btn btn-secondary btn-sm">Lihat Semua Modul →</a>
         </div>
 
         <div class="cards-grid-3">
           ${list
-            .map((m) => `
-              <article class="media-card">
-                <div class="media-cover">
-                  ${renderCoverHtml(m.cover_url, "🎓", m.nama_modul)}
-                  <div class="cover-badges">
-                    <span class="badge badge-locked">${usingSample ? "✦ Pratinjau" : "🔒 Preview Tersedia"}</span>
+            .map((m) => {
+              const owned = !usingSample && (adminMode || ownedSet.has(m.id));
+              const targetUrl = usingSample ? "#/academy" : `#/academy/${encodeURIComponent(m.id)}`;
+              const previewCount = Number(m.preview_count) || 0;
+              return `
+                <article class="media-card">
+                  <div class="media-cover">
+                    ${renderCoverHtml(m.cover_url, "🎓", m.nama_modul)}
+                    <div class="cover-badges">
+                      ${
+                        usingSample
+                          ? `<span class="badge badge-locked">✦ Pratinjau</span>`
+                          : owned
+                            ? `<span class="badge badge-public">✓ Dimiliki</span>`
+                            : `<span class="badge badge-locked">🔒 Terkunci</span>`
+                      }
+                      ${!usingSample && !owned && previewCount > 0 ? `<span class="badge badge-member">👁️ ${previewCount} Preview</span>` : ""}
+                    </div>
                   </div>
-                </div>
-                <div class="media-body">
-                  <h3>${escapeHtml(m.nama_modul)}</h3>
-                  <p>${escapeHtml(m.deskripsi || "Modul terstruktur ASIX STUDIO.")}</p>
-                  <div class="price-row">
-                    ${
-                      Number(m.harga_normal) > 0 && Number(m.harga_promo) > 0 && Number(m.harga_promo) < Number(m.harga_normal)
-                        ? `<span class="price-strike">${formatRupiah(m.harga_normal)}</span>
-                           <span class="price-now">${formatRupiah(m.harga_promo)}</span>`
-                        : `<span class="price-now">${Number(m.harga_promo || m.harga_normal) > 0 ? formatRupiah(m.harga_promo || m.harga_normal) : "Gratis"}</span>`
-                    }
+                  <div class="media-body">
+                    <h3>${escapeHtml(m.nama_modul)}</h3>
+                    <p>${escapeHtml(m.deskripsi || "Modul terstruktur ASIX STUDIO.")}</p>
+                    <div class="price-row">
+                      ${
+                        Number(m.harga_normal) > 0 && Number(m.harga_promo) > 0 && Number(m.harga_promo) < Number(m.harga_normal)
+                          ? `<span class="price-strike">${formatRupiah(m.harga_normal)}</span>
+                             <span class="price-now">${formatRupiah(m.harga_promo)}</span>`
+                          : `<span class="price-now">${Number(m.harga_promo || m.harga_normal) > 0 ? formatRupiah(m.harga_promo || m.harga_normal) : "Gratis"}</span>`
+                      }
+                    </div>
+                    <a href="${targetUrl}" class="btn btn-primary btn-sm">
+                      ${owned ? "Lanjut Belajar →" : "Preview &amp; Beli Modul"}
+                    </a>
                   </div>
-                  <a href="#/academy" class="btn btn-primary btn-sm">Preview &amp; Detail Modul</a>
-                </div>
-              </article>
-            `)
+                </article>
+              `;
+            })
             .join("")}
         </div>
       </div>

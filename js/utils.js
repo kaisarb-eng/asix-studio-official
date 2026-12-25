@@ -194,3 +194,52 @@ export function closeModal() {
   const root = document.getElementById("globalModalRoot");
   if (root) root.innerHTML = "";
 }
+
+/**
+ * Ekstrak ID file Google Drive dan ubah ke URL embed preview yang valid.
+ */
+export function buildGoogleDrivePreviewUrl(url = "") {
+  const trimmed = String(url || "").trim();
+  if (!trimmed) return "";
+
+  try {
+    const parsed = new URL(trimmed);
+    const host = parsed.hostname.toLowerCase();
+
+    // Google Docs / Sheets / Slides
+    if (host.includes("docs.google.com")) {
+      const m = parsed.pathname.match(/\/(document|spreadsheets|presentation)\/d\/([a-zA-Z0-9_-]+)/);
+      if (m) {
+        return `https://docs.google.com/${m[1]}/d/${m[2]}/preview`;
+      }
+    }
+
+    // Google Drive file
+    if (host.includes("drive.google.com")) {
+      const m = parsed.pathname.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+      if (m && m[1]) {
+        return `https://drive.google.com/file/d/${m[1]}/preview`;
+      }
+      const qId = parsed.searchParams.get("id");
+      if (qId && /^[a-zA-Z0-9_-]+$/.test(qId)) {
+        return `https://drive.google.com/file/d/${qId}/preview`;
+      }
+    }
+  } catch {
+    return trimmed;
+  }
+
+  return trimmed;
+}
+
+/**
+ * Format teks multi-baris menjadi HTML aman (sanitasi XSS + tautan otomatis).
+ */
+export function formatRichTextHtml(raw = "") {
+  const escaped = escapeHtml(raw || "");
+  const linked = escaped.replace(
+    /(https?:\/\/[^\s<]+)/g,
+    '<a href="$1" target="_blank" rel="noopener noreferrer" class="rich-link">$1</a>'
+  );
+  return linked.replace(/\r?\n/g, "<br/>");
+}

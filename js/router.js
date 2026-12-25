@@ -1,5 +1,5 @@
 // =============================================================================
-// ASIX STUDIO OFFICIAL — SPA Router & Bootstrap Aplikasi (Tahap 1)
+// ASIX STUDIO OFFICIAL — SPA Router & Bootstrap Aplikasi (Tahap 2B)
 // =============================================================================
 
 import { fetchSiteSettings } from "./firebase.js";
@@ -14,8 +14,11 @@ import { showToast } from "./utils.js";
 
 function parseRoute() {
   const raw = (window.location.hash || "#/").replace(/^#\/?/, "").trim();
-  const [segment] = raw.split("/");
-  return segment || "home";
+  const parts = raw.split("/").filter(Boolean);
+  return {
+    route: parts[0] || "home",
+    param: parts[1] ? decodeURIComponent(parts[1]) : ""
+  };
 }
 
 function updateActiveNavIndicators(route) {
@@ -53,7 +56,7 @@ async function handleRouteChange() {
   closeMoreSheet();
   cleanupHomeView();
 
-  const route = parseRoute();
+  const { route, param } = parseRoute();
   const mainEl = document.getElementById("appMain");
   if (!mainEl) return;
 
@@ -65,7 +68,7 @@ async function handleRouteChange() {
       await renderHomePage(mainEl);
       break;
     case "academy":
-      await renderAcademyPage(mainEl);
+      await renderAcademyPage(mainEl, param);
       break;
     case "store":
       await renderStorePage(mainEl);
@@ -116,7 +119,6 @@ function bindGlobalChromeEvents() {
 }
 
 async function bootstrapApp() {
-  // 1. Terapkan tema default instan agar bebas FOUC, lalu sinkronkan dengan Firestore
   applySiteTheme();
   bindGlobalChromeEvents();
 
@@ -127,19 +129,16 @@ async function bootstrapApp() {
 
   applySiteTheme(settings);
 
-  // Render halaman sesuai hash URL
   await handleRouteChange();
   window.addEventListener("hashchange", handleRouteChange);
 
-  // Re-render halaman aktif bila status login berubah (misal tombol Tulis Testimoni / Panel Admin)
   subscribeAuth(() => {
-    const route = parseRoute();
+    const { route } = parseRoute();
     if (route === "admin" || route === "home" || route === "academy") {
       handleRouteChange();
     }
   });
 
-  // Register Service Worker PWA
   if ("serviceWorker" in navigator) {
     navigator.serviceWorker.register("./sw.js").catch(() => {});
   }
