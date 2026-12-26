@@ -358,16 +358,14 @@ async function renderClassroomView(mountEl, modul) {
       <div class="container">
         <div class="classroom-topbar">
           <div class="classroom-top-left">
-            <a href="#/academy" class="btn btn-secondary btn-xs">← Katalog</a>
-            <div class="classroom-title-wrap">
-              <div class="classroom-badges-inline">
-                <span class="code-chip">${escapeHtml(modul.id)}</span>
-                <span class="badge ${isOwner ? "badge-public" : "badge-member"}">
-                  ${isOwner ? "✓ Dimiliki" : "🔒 Mode Preview Publik"}
-                </span>
-              </div>
-              <h1>${escapeHtml(modul.nama_modul)}</h1>
+            <div class="classroom-header-row1">
+              <a href="#/academy" class="btn btn-secondary btn-xs">← Katalog</a>
+              <span class="code-chip">${escapeHtml(modul.id)}</span>
+              <span class="badge ${isOwner ? "badge-public" : "badge-member"}">
+                ${isOwner ? "✓ Dimiliki" : "🔒 Preview Publik"}
+              </span>
             </div>
+            <h1 class="classroom-modul-title">${escapeHtml(modul.nama_modul)}</h1>
           </div>
 
           <div class="classroom-top-right" id="classroomProgressTop"></div>
@@ -571,10 +569,17 @@ async function renderClassroomView(mountEl, modul) {
           </div>
         </div>
 
-        <div class="classroom-nav-footer">
-          <button type="button" class="btn btn-secondary btn-sm" id="btnPrevMateri" ${!hasPrev ? "disabled" : ""}>← Sebelumnya</button>
-          <span class="nav-counter">${selectedIdx + 1} / ${materis.length}</span>
-          <button type="button" class="btn btn-secondary btn-sm" id="btnNextMateri" ${!hasNext ? "disabled" : ""}>Selanjutnya →</button>
+        <div class="stage-control-bar stage-control-bar-standalone">
+          <div class="stage-nav-group">
+            <button type="button" class="stage-icon-btn" id="btnPrevMateri" ${!hasPrev ? "disabled" : ""} aria-label="Materi Sebelumnya" title="Materi Sebelumnya">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+            </button>
+            <span class="nav-counter-pill">${selectedIdx + 1} / ${materis.length}</span>
+            <button type="button" class="stage-icon-btn stage-icon-btn-primary" id="btnNextMateri" ${!hasNext ? "disabled" : ""} aria-label="Materi Selanjutnya" title="Materi Selanjutnya">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+            </button>
+          </div>
+          <span class="stage-nav-hint">Pilih materi lain di daftar kurikulum</span>
         </div>
       `;
 
@@ -620,6 +625,35 @@ async function renderClassroomView(mountEl, modul) {
           ${stageHtml}
         </div>
 
+        <!-- Bar Navigasi Ikon Ringkas & Aksi Cepat Tepat di Bawah Layar Video -->
+        <div class="stage-control-bar">
+          <div class="stage-nav-group">
+            <button type="button" class="stage-icon-btn" id="btnPrevMateri" ${!hasPrev ? "disabled" : ""} aria-label="Materi Sebelumnya" title="Materi Sebelumnya">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+            </button>
+            <span class="nav-counter-pill">${selectedIdx + 1} / ${materis.length}</span>
+            <button type="button" class="stage-icon-btn stage-icon-btn-primary" id="btnNextMateri" ${!hasNext ? "disabled" : ""} aria-label="Materi Selanjutnya" title="Materi Selanjutnya">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+            </button>
+          </div>
+
+          <div class="stage-action-group">
+            ${
+              isOwner
+                ? `<button type="button" id="btnToggleComplete" class="btn ${isDone ? "btn-complete-done" : "btn-primary"} btn-xs">
+                     ${isDone ? "✓ Selesai" : "✓ Tandai Selesai"}
+                   </button>`
+                : ""
+            }
+            <button type="button" id="btnFullscreenStage" class="stage-icon-btn" title="Layar Penuh" aria-label="Layar Penuh">⛶</button>
+            ${
+              mat.url
+                ? `<button type="button" id="btnOpenNewTab" class="stage-icon-btn" title="Buka di Tab Baru" aria-label="Buka di Tab Baru">↗</button>`
+                : ""
+            }
+          </div>
+        </div>
+
         <div class="materi-meta-bar">
           <div>
             <div class="classroom-badges-inline" style="margin-bottom:6px;">
@@ -629,22 +663,6 @@ async function renderClassroomView(mountEl, modul) {
             </div>
             <h2 class="materi-active-title">${escapeHtml(mat.judul)}</h2>
           </div>
-
-          <div class="materi-action-btns">
-            ${
-              isOwner
-                ? `<button type="button" id="btnToggleComplete" class="btn ${isDone ? "btn-complete-done" : "btn-primary"} btn-sm">
-                     ${isDone ? "✓ Selesai Dipelajari" : "✓ Tandai Selesai"}
-                   </button>`
-                : ""
-            }
-            <button type="button" id="btnFullscreenStage" class="btn btn-secondary btn-sm" title="Layar Penuh">⛶ Layar Penuh</button>
-            ${
-              mat.url
-                ? `<button type="button" id="btnOpenNewTab" class="btn btn-ghost btn-sm">↗ Tab Baru</button>`
-                : ""
-            }
-          </div>
         </div>
 
         ${
@@ -653,7 +671,7 @@ async function renderClassroomView(mountEl, modul) {
               <div class="materi-notes-box">
                 <div class="materi-notes-head">
                   <strong>📝 Catatan &amp; Ringkasan Materi</strong>
-                  <button type="button" class="btn btn-ghost btn-xs" id="btnCopyNotes">📋 Salin Catatan</button>
+                  <button type="button" class="btn btn-ghost btn-xs" id="btnCopyNotes">📋 Salin</button>
                 </div>
                 <div class="materi-notes-body">${formatRichTextHtml(mat.deskripsi)}</div>
               </div>
@@ -663,12 +681,6 @@ async function renderClassroomView(mountEl, modul) {
       </div>
 
       ${previewUpsellHtml}
-
-      <div class="classroom-nav-footer">
-        <button type="button" class="btn btn-secondary btn-sm" id="btnPrevMateri" ${!hasPrev ? "disabled" : ""}>← Materi Sebelumnya</button>
-        <span class="nav-counter">${selectedIdx + 1} / ${materis.length}</span>
-        <button type="button" class="btn btn-primary btn-sm" id="btnNextMateri" ${!hasNext ? "disabled" : ""}>Materi Selanjutnya →</button>
-      </div>
     `;
 
     bindStageInteractions(mat);

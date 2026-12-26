@@ -9,6 +9,7 @@ import { isActiveMember, isSuperAdmin, getAuthState } from "./auth.js";
 import { fetchPublicCollection, fetchContentsForUser } from "./firebase.js";
 import { escapeHtml, formatRupiah, extractYouTubeId, normalizeImageUrl, formatRichTextHtml, showToast } from "./utils.js";
 import { openTestimonialModal } from "./content.js";
+import { addToCart } from "./cart.js";
 
 let showcaseTimer = null;
 let ytPlayerInstance = null;
@@ -606,32 +607,49 @@ function renderStoreBlock(products) {
           <div>
             <span class="eyebrow-pill">🛒 Asix Store</span>
             <h2>Produk Digital Terpopuler</h2>
-            <p>${usingSample ? "Etalase produk digital terintegrasi — checkout & keranjang aktif penuh di Tahap 4." : "Skill AI, template web app, dan aset siap pakai tanpa pindah website."}</p>
+            <p>${usingSample ? "Pratinjau etalase — tambahkan produk digital di Panel Super Admin agar langsung tampil di sini." : "Skill AI, template web app, dan aset siap pakai tanpa pindah website."}</p>
           </div>
           <a href="#/store" class="btn btn-secondary btn-sm">Buka Asix Store →</a>
         </div>
 
         <div class="cards-grid-3">
           ${list
-            .map((p) => `
-              <article class="media-card">
-                <div class="media-cover">
-                  ${renderCoverHtml(p.cover_url, "⚡", p.nama)}
-                  <div class="cover-badges">
-                    <span class="badge badge-member">${escapeHtml(p.kategori || "Produk Digital")}</span>
+            .map((p) => {
+              const isExt = !usingSample && p.checkout_mode === "external" && Boolean(p.external_url);
+              const detailHref = usingSample ? "#/store" : `#/store/${encodeURIComponent(p.id)}`;
+              return `
+                <article class="media-card">
+                  <div class="media-cover">
+                    ${renderCoverHtml(p.cover_url, "⚡", p.nama)}
+                    <div class="cover-badges">
+                      <span class="badge badge-member">${escapeHtml(p.kategori || "Produk Digital")}</span>
+                    </div>
                   </div>
-                </div>
-                <div class="media-body">
-                  <h3>${escapeHtml(p.nama)}</h3>
-                  <p>${escapeHtml(p.deskripsi || "Produk digital resmi ASIX STUDIO.")}</p>
-                  <div class="price-row">
-                    ${p.harga_normal ? `<span class="price-strike">${formatRupiah(p.harga_normal)}</span>` : ""}
-                    <span class="price-now">${formatRupiah(p.harga_promo || p.harga_normal || 0)}</span>
+                  <div class="media-body">
+                    <h3>${escapeHtml(p.nama)}</h3>
+                    <p>${escapeHtml((p.deskripsi || "Produk digital resmi ASIX STUDIO.").slice(0, 140))}${(p.deskripsi || "").length > 140 ? "…" : ""}</p>
+                    <div class="price-row">
+                      ${
+                        Number(p.harga_normal) > 0 && Number(p.harga_promo) > 0 && Number(p.harga_promo) < Number(p.harga_normal)
+                          ? `<span class="price-strike">${formatRupiah(p.harga_normal)}</span>
+                             <span class="price-now">${formatRupiah(p.harga_promo)}</span>`
+                          : `<span class="price-now">${Number(p.harga_promo || p.harga_normal) > 0 ? formatRupiah(p.harga_promo || p.harga_normal) : "Gratis"}</span>`
+                      }
+                    </div>
+                    <div class="content-card-actions">
+                      <a href="${detailHref}" class="btn btn-secondary btn-sm">Detail</a>
+                      ${
+                        usingSample
+                          ? `<a href="#/store" class="btn btn-primary btn-sm">Buka Store →</a>`
+                          : isExt
+                            ? `<a href="${escapeHtml(p.external_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">Beli ↗</a>`
+                            : `<button type="button" class="btn btn-primary btn-sm" data-home-add-cart="${escapeHtml(p.id)}">+ Keranjang</button>`
+                      }
+                    </div>
                   </div>
-                  <a href="#/store" class="btn btn-secondary btn-sm">Lihat di Asix Store →</a>
-                </div>
-              </article>
-            `)
+                </article>
+              `;
+            })
             .join("")}
         </div>
       </div>
@@ -838,5 +856,13 @@ export async function renderHomePage(mountEl) {
   // Tombol tulis testimoni aktif penuh
   document.getElementById("btnHomeWriteTesti")?.addEventListener("click", () => {
     openTestimonialModal();
+  });
+
+  // Tombol cepat + Keranjang pada kartu produk Home
+  document.querySelectorAll("[data-home-add-cart]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const prod = products.find((p) => p.id === btn.dataset.homeAddCart);
+      if (prod) addToCart(prod, 1);
+    });
   });
 }

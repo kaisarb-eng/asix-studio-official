@@ -8,6 +8,7 @@ import { initAuthObserver, subscribeAuth, isSuperAdmin, triggerGoogleLogin } fro
 import { renderHomePage, cleanupHomeView } from "./home.js";
 import { renderAcademyPage } from "./academy.js";
 import { renderStorePage } from "./store.js";
+import { syncCartBadge, openCartDrawer } from "./cart.js";
 import { renderContentPanel } from "./content.js";
 import { renderAdminPage } from "./admin.js";
 import { showToast } from "./utils.js";
@@ -71,7 +72,7 @@ async function handleRouteChange() {
       await renderAcademyPage(mainEl, param);
       break;
     case "store":
-      await renderStorePage(mainEl);
+      await renderStorePage(mainEl, param);
       break;
     case "library":
     case "today":
@@ -103,10 +104,9 @@ function bindGlobalChromeEvents() {
     a.addEventListener("click", closeMoreSheet);
   });
 
-  // Cart Header Button
+  // Cart Header Button -> Buka Slide-Over Drawer Keranjang dari halaman mana pun
   document.getElementById("btnCartHeader")?.addEventListener("click", () => {
-    window.location.hash = "#/store";
-    showToast("Keranjang belanja Asix Store akan aktif penuh pada Tahap 4.", "info");
+    openCartDrawer();
   });
 
   // Footer 🔒 Admin Button
@@ -127,6 +127,7 @@ function bindGlobalChromeEvents() {
 async function bootstrapApp() {
   initColorMode();
   applySiteTheme();
+  syncCartBadge();
   bindGlobalChromeEvents();
 
   const [settings] = await Promise.all([

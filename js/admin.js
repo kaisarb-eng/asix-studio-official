@@ -25,6 +25,7 @@ import {
 } from "./firebase.js";
 import { uploadImageToStorage } from "./storage.js";
 import { renderContentAndTestiAdminTab, renderCsvMigrationTab } from "./admin-content.js";
+import { renderStoreAdminTab } from "./admin-store.js";
 import {
   escapeHtml,
   showToast,
@@ -159,12 +160,7 @@ async function renderActiveTabBody() {
     } else if (adminState.activeTab === "settings") {
       renderSettingsTab(panelEl, getSiteSettings());
     } else if (adminState.activeTab === "store") {
-      renderUpcomingTab(
-        panelEl,
-        "Kelola Asix Store & Kasir POS",
-        "Aktif di Tahap 4 & 5",
-        "Kelola katalog produk digital, verifikasi pesanan online, input transaksi Kasir/POS manual, dan cetak struk 58mm / invoice A4."
-      );
+      await renderStoreAdminTab(panelEl);
     } else if (adminState.activeTab === "content") {
       await renderContentAndTestiAdminTab(panelEl);
     } else if (adminState.activeTab === "migrate") {
@@ -246,12 +242,12 @@ async function renderDashboardTab(panelEl) {
     </div>
 
     <div class="form-section">
-      <h3>Status Eksekusi Proyek (Tahap 3 Aktif)</h3>
+      <h3>Status Eksekusi Proyek (Tahap 4 Aktif)</h3>
       <p style="margin:0;color:var(--text-soft);font-size:14px;line-height:1.7;">
         ✅ <strong>Tab Kelola Member (1 Pintu):</strong> Tambah/edit Gmail member, status aktif/nonaktif, dan centang akses modul langsung dalam 1 modal.<br/>
         ✅ <strong>Tab Asix Academy:</strong> CRUD Modul (upload cover Cloudinary, harga coret/promo, urutan ↑↓) + CRUD Materi per Bab (Video YouTube, Drive, File, Link, Teks, saklar Preview Publik).<br/>
         ✅ <strong>Tab Pengaturan &amp; Tema:</strong> Custom warna auto-kontras, 3 Preset Hero, Video Promo YouTube, Running Text, dan Logo.<br/>
-        ✅ <strong>Tab Konten, Testimoni &amp; FAQ:</strong> CRUD Library/Today/Tools (saklar Publik vs Member), moderasi Testimoni Member, FAQ lengkap &amp; <strong>Tab 📥 Migrasi CSV</strong>.<br/>🚀 <strong>Langkah Berikutnya (Tahap 4 &amp; 5):</strong> Asix Store (Keranjang, Checkout Hybrid, Lacak Pesanan) &amp; Kasir POS Manual.
+        ✅ <strong>Tab Konten, Testimoni &amp; FAQ:</strong> CRUD Library/Today/Tools (saklar Publik vs Member), moderasi Testimoni Member, FAQ lengkap &amp; <strong>Tab 📥 Migrasi CSV</strong>.<br/>✅ <strong>Asix Store (Tahap 4):</strong> Katalog Produk, CRUD Produk Store, Keranjang Global, Checkout Hybrid (QRIS/Transfer + Upload Bukti + WA), Lacak Pesanan &amp; Invoice A4.<br/>🚀 <strong>Langkah Penutup (Tahap 5):</strong> Verifikasi Pesanan Online Admin, Kasir POS Manual &amp; Cetak Struk Thermal 58mm.
       </p>
     </div>
   `;
@@ -1392,6 +1388,30 @@ function renderSettingsTab(panelEl, settings) {
         </div>
       </div>
 
+      <div class="form-section">
+        <h3>6. Pembayaran Asix Store (QRIS &amp; Rekening Bank)</h3>
+        <div class="field">
+          <label>Gambar QRIS Resmi (Upload dari Galeri → Cloudinary)</label>
+          <div class="upload-inline">
+            <div class="cover-upload-preview" id="adminQrisPreviewBox" style="width:110px;aspect-ratio:1/1;">
+              ${normalizeImageUrl(settings.qris_url) ? `<img src="${escapeHtml(normalizeImageUrl(settings.qris_url))}" alt="QRIS" />` : "Belum ada QRIS"}
+            </div>
+            <div>
+              <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+                📤 Upload Gambar QRIS
+                <input id="inpQrisFile" type="file" accept="image/*" style="display:none;" />
+              </label>
+              <input id="inpQrisUrl" type="hidden" value="${escapeHtml(settings.qris_url || "")}" />
+              <div id="qrisUploadStatus" class="field-hint" style="margin-top:6px;">Otomatis tampil di halaman Checkout Asix Store.</div>
+            </div>
+          </div>
+        </div>
+        <div class="field" style="margin-bottom:0;">
+          <label for="inpBankInfo">Info Rekening Transfer Bank</label>
+          <textarea id="inpBankInfo" placeholder="Contoh:&#10;Bank BCA: 1234567890&#10;a.n. ASIX STUDIO&#10;&#10;Bank Mandiri: 0987654321&#10;a.n. ASIX STUDIO">${escapeHtml(settings.bank_info || "")}</textarea>
+        </div>
+      </div>
+
       <div style="display:flex;gap:12px;flex-wrap:wrap;">
         <button id="btnSaveSettings" type="submit" class="btn btn-primary">💾 Simpan Pengaturan ke Firestore</button>
         <a href="#/" class="btn btn-secondary">👁️ Lihat Hasil di Home</a>
@@ -1483,6 +1503,26 @@ function bindSettingsForm(initialSettings) {
     }
   });
 
+  document.getElementById("inpQrisFile")?.addEventListener("change", async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const statusEl = document.getElementById("qrisUploadStatus");
+    const box = document.getElementById("adminQrisPreviewBox");
+    if (statusEl) statusEl.textContent = "Mengompres & mengunggah QRIS...";
+    try {
+      const res = await uploadImageToStorage(file);
+      document.getElementById("inpQrisUrl").value = res.url;
+      if (box) box.innerHTML = `<img src="${escapeHtml(res.url)}" alt="QRIS" />`;
+      if (statusEl) statusEl.textContent = `✓ QRIS terunggah (${formatBytes(res.compressedBytes)}) — klik Simpan Pengaturan.`;
+      showToast("QRIS berhasil diunggah ke Cloudinary!", "success");
+    } catch (err) {
+      if (statusEl) statusEl.textContent = err.message;
+      showToast(err.message, "error");
+    } finally {
+      e.target.value = "";
+    }
+  });
+
   document.getElementById("formSiteSettings")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const btn = document.getElementById("btnSaveSettings");
@@ -1514,7 +1554,9 @@ function bindSettingsForm(initialSettings) {
         cta_text: document.getElementById("inpPromoCta").value.trim() || "Mulai di Asix Academy",
         cta_target: "academy"
       },
-      running_text: runningLines
+      running_text: runningLines,
+      qris_url: document.getElementById("inpQrisUrl")?.value.trim() || "",
+      bank_info: document.getElementById("inpBankInfo")?.value.trim() || ""
     };
 
     try {

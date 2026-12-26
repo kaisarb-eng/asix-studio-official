@@ -236,12 +236,88 @@ export function buildGoogleDrivePreviewUrl(url = "") {
  * Format teks multi-baris menjadi HTML aman (sanitasi XSS + tautan otomatis).
  */
 export function formatRichTextHtml(raw = "") {
-  const escaped = escapeHtml(raw || "");
-  const linked = escaped.replace(
-    /(https?:\/\/[^\s<]+)/g,
-    '<a href="$1" target="_blank" rel="noopener noreferrer" class="rich-link">$1</a>'
-  );
-  return linked.replace(/\r?\n/g, "<br/>");
+  const text = String(raw || "");
+  if (!text.trim()) return "";
+
+  const formatInline = (line) => {
+    let s = escapeHtml(line);
+    // Inline code `...`
+    s = s.replace(/`([^`]+)`/g, '<code class="rich-code">$1</code>');
+    // Bold **...**
+    s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+    // Italic *...* (single asterisk not surrounded by spaces)
+    s = s.replace(/(^|[\s(])\*([^*\s][^*]*?)\*(?=[\s).,!?]|$)/g, "$1<em>$2</em>");
+    // Auto-link URLs
+    s = s.replace(
+      /(https?:\/\/[^\s<]+)/g,
+      '<a href="$1" target="_blank" rel="noopener noreferrer" class="rich-link">$1</a>'
+    );
+    return s;
+  };
+
+  const lines = text.replace(/\r\n/g, "\n").split("\n");
+  const out = [];
+  let inList = false;
+
+  const closeList = () => {
+    if (inList) {
+      out.push("</ul>");
+      inList = false;
+    }
+  };
+
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+    if (!trimmed) {
+      closeList();
+      out.push('<div class="rich-gap"></div>');
+      continue;
+    }
+    if (/^-{3,}$/.test(trimmed)) {
+      closeList();
+      out.push('<hr class="rich-hr" />');
+      continue;
+    }
+    if (trimmed.startsWith("### ")) {
+      closeList();
+      out.push(`<h4 class="rich-h4">${formatInline(trimmed.slice(4))}</h4>`);
+      continue;
+    }
+    if (trimmed.startsWith("## ")) {
+      closeList();
+      out.push(`<h3 class="rich-h3">${formatInline(trimmed.slice(3))}</h3>`);
+      continue;
+    }
+    if (/^(\*|-|•)\s+/.test(trimmed)) {
+      if (!inList) {
+        out.push('<ul class="rich-ul">');
+        inList = true;
+      }
+      out.push(`<li>${formatInline(trimmed.replace(/^(\*|-|•)\s+/, ""))}</li>`);
+      continue;
+    }
+    closeList();
+    out.push(`<p class="rich-p">${formatInline(rawLine)}</p>`);
+  }
+
+  closeList();
+  return out.join("");
+}
+
+/**
+ * Menghasilkan kode pesanan unik format ORD-YYMMDD-XXXX.
+ */
+export function generateOrderCode(prefix = "ORD") {
+  const now = new Date();
+  const yy = String(now.getFullYear()).slice(-2);
+  const mm = String(now.getMonth() + 1).padStart(2, "0");
+  const dd = String(now.getDate()).padStart(2, "0");
+  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let rand = "";
+  for (let i = 0; i < 4; i++) {
+    rand += chars[Math.floor(Math.random() * chars.length)];
+  }
+  return `${prefix}-${yy}${mm}${dd}-${rand}`;
 }
 
 /**

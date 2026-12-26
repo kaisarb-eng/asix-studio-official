@@ -572,19 +572,49 @@ export async function submitMemberTestimonial({ nama, asal, isi, email }) {
 }
 
 export async function saveTestimonialAdmin(testiId, data, isNew = false) {
-  const payload = {
+  const targetStatus = ["pending", "terbit", "sembunyi"].includes(data.status) ? data.status : "terbit";
+  const ref = doc(db, "testimonials", testiId);
+  const basePayload = {
     nama: data.nama || "",
     asal: data.asal || "Member Asix",
     isi: data.isi || "",
     email: data.email || "",
-    status: ["pending", "terbit", "sembunyi"].includes(data.status) ? data.status : "terbit",
     tanggal: data.tanggal || new Date().toISOString().slice(0, 10),
     updated_at: serverTimestamp()
   };
-  if (isNew) {
-    payload.created_at = serverTimestamp();
+
+  // Cek apakah dokumen sudah ada. Sesuai Firestore Security Rules:
+  // operasi CREATE mensyaratkan status == 'pending', sedangkan UPDATE diizinkan penuh untuk super_admin.
+  let exists = false;
+  try {
+    const snap = await getDoc(ref);
+    exists = snap.exists();
+  } catch {
+    exists = false;
   }
-  await setDoc(doc(db, "testimonials", testiId), payload, { merge: true });
+
+  if (!exists) {
+    await setDoc(ref, {
+      ...basePayload,
+      status: "pending",
+      created_at: serverTimestamp()
+    });
+    if (targetStatus !== "pending") {
+      await updateDoc(ref, {
+        status: targetStatus,
+        updated_at: serverTimestamp()
+      });
+    }
+  } else {
+    await setDoc(
+      ref,
+      {
+        ...basePayload,
+        status: targetStatus
+      },
+      { merge: true }
+    );
+  }
 }
 
 export async function updateTestimonialStatus(testiId, status) {
@@ -624,6 +654,108 @@ export async function saveFaqDoc(faqId, data, isNew = false) {
 
 export async function deleteFaqDoc(faqId) {
   await deleteDoc(doc(db, "faqs", faqId));
+}
+
+
+// =============================================================================
+// TAHAP 4 — ASIX STORE: PRODUCTS & ORDERS (PATUH FIRESTORE SECURITY RULES)
+// =============================================================================
+
+export async function fetchAllProducts() {
+  const snap = await getDocs(collection(db, "products"));
+  return snap.docs
+    .map((d) => ({ id: d.id, ...d.data() }))
+    .sort((a, b) => (Number(a.urutan) || 999) - (Number(b.urutan) || 999) || String(a.id).localeCompare(String(b.id)));
+}
+
+export async function saveProductDoc(productId, data, isNew = false) {
+  const payload = {
+    nama: data.nama || "",
+    kategori: data.kategori || "Produk Digital",
+    deskripsi: data.deskripsi || "",
+    fitur_list: Array.isArray(data.fitur_list) ? data.fitur_list : [],
+    cover_url: data.cover_url || "",
+    harga_normal: Number(data.harga_normal) || 0,
+    harga_promo: Number(data.harga_promo) || 0,
+    checkout_mode: data.checkout_mode === "external" ? "external" : "internal",
+    external_url: data.external_url || "",
+    akses_url: data.akses_url || "",
+    modul_id_terkait: data.modul_id_terkait || "",
+    urutan: Number(data.urutan) || 1,
+    status: data.status === "nonaktif" ? "nonaktif" : "aktif",
+    updated_at: serverTimestamp()
+  };
+  if (isNew) {
+    payload.created_at = serverTimestamp();
+  }
+  await setDoc(doc(db, "products", productId), payload, { merge: true });
+}
+
+export async function deleteProductDoc(productId) {
+  await deleteDoc(doc(db, "products", productId));
+}
+
+/**
+ * Membuat pesanan baru dari Checkout Publik / Member (allow create: if true).
+ */
+export async function createStoreOrder(orderId, data) {
+  const cleanId = String(orderId || "").trim().toUpperCase();
+  if (!cleanId) throw new Error("Kode pesanan tidak valid.");
+
+  const payload = {
+    order_id: cleanId,
+    sumber: data.sumber === "pos" ? "pos" : "online",
+    pembeli_nama: String(data.pembeli_nama || "").trim(),
+    pembeli_email: String(data.pembeli_email || "").trim().toLowerCase(),
+    pembeli_wa: String(data.pembeli_wa || "").trim(),
+    catatan: String(data.catatan || "").trim(),
+    items: Array.isArray(data.items) ? data.items : [],
+    subtotal: Number(data.subtotal) || 0,
+    diskon: Number(data.diskon) || 0,
+    total: Number(data.total) || 0,
+    metode_bayar: data.metode_bayar || "qris",
+    bukti_url: data.bukti_url || "",
+    status: data.status || "menunggu_verifikasi",
+    tanggal: new Date().toISOString().slice(0, 10),
+    created_at: serverTimestamp(),
+    updated_at: serverTimestamp()
+  };
+
+  await setDoc(doc(db, "orders", cleanId), payload);
+  return { id: cleanId, ...payload };
+}
+
+/**
+ * Melacak pesanan publik berdasarkan kode persis (direct getDoc, allow get: if true).
+ */
+export async function fetchOrderByCode(orderCode) {
+  const cleanId = String(orderCode || "").trim().toUpperCase();
+  if (!cleanId) return null;
+  const snap = await getDoc(doc(db, "orders", cleanId));
+  if (!snap.exists()) return null;
+  return { id: snap.id, ...snap.data() };
+}
+
+/**
+ * Membaca riwayat pesanan milik member yang sedang login (allow list untuk pemilik email).
+ */
+export async function fetchMyOrders(email) {
+  const normalized = String(email || "").trim().toLowerCase();
+  if (!normalized) return [];
+  try {
+    const q = query(collection(db, "orders"), where("pembeli_email", "==", normalized));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => {
+        const msA = typeof a.created_at?.toMillis === "function" ? a.created_at.toMillis() : 0;
+        const msB = typeof b.created_at?.toMillis === "function" ? b.created_at.toMillis() : 0;
+        return msB - msA || String(b.id).localeCompare(String(a.id));
+      });
+  } catch (err) {
+    console.warn("Info baca riwayat pesanan:", err.code || err.message);
+    return [];
+  }
 }
 
 export {
