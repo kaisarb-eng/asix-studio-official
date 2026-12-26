@@ -213,8 +213,8 @@ function renderHeroSection(settings, counts) {
             <h1 class="hero-title anim-${escapeHtml(anim)}">${titleHtml}</h1>
             <p class="hero-subtitle">${subtitle}</p>
             <div class="hero-cta-row">
-              <a href="#/academy" class="btn btn-primary">Mulai di Asix Academy →</a>
-              <a href="#/store" class="btn btn-secondary">Kunjungi Asix Store</a>
+              <a href="#/academy" class="btn btn-primary">Yuk Mulai Belajar →</a>
+              <a href="#/store" class="btn btn-secondary">Beli Produk Digital</a>
             </div>
             <div class="spotlight-cards">
               <a href="#/academy" class="spotlight-mini">
@@ -249,8 +249,8 @@ function renderHeroSection(settings, counts) {
               <h1 class="hero-title anim-${escapeHtml(anim)}">${titleHtml}</h1>
               <p class="hero-subtitle">${subtitle}</p>
               <div class="hero-cta-row">
-                <a href="#/academy" class="btn btn-primary">Mulai di Asix Academy →</a>
-                <a href="#/store" class="btn btn-secondary">Kunjungi Asix Store</a>
+                <a href="#/academy" class="btn btn-primary">Yuk Mulai Belajar →</a>
+                <a href="#/store" class="btn btn-secondary">Beli Produk Digital</a>
               </div>
             </div>
             <div class="bento-side">
@@ -269,11 +269,8 @@ function renderHeroSection(settings, counts) {
                 </div>
               </a>
               <a href="#/tools" class="bento-tile wide">
-                <span class="badge badge-member" style="width:fit-content;">✦ Sorotan Ekosistem</span>
-                <div style="margin-top:12px;">
-                  <strong>1 Pintu: Academy, Store, Library &amp; Tools</strong>
-                  <small>Belajar dari Nol • Akses Selamanya • Update Materi Rutin</small>
-                </div>
+                <strong>Asix Serba-Serbi</strong>
+                <small>Berbagai Tools &amp; Game Siap Pakai</small>
               </a>
             </div>
           </div>
@@ -292,8 +289,8 @@ function renderHeroSection(settings, counts) {
             <h1 class="hero-title anim-${escapeHtml(anim)}">${titleHtml}</h1>
             <p class="hero-subtitle">${subtitle}</p>
             <div class="hero-cta-row">
-              <a href="#/academy" class="btn btn-primary">Mulai di Asix Academy →</a>
-              <a href="#/store" class="btn btn-secondary">Kunjungi Asix Store</a>
+              <a href="#/academy" class="btn btn-primary">Yuk Mulai Belajar →</a>
+              <a href="#/store" class="btn btn-secondary">Beli Produk Digital</a>
             </div>
             <div class="hero-metrics">
               <div class="hero-metric">
@@ -398,7 +395,8 @@ function renderPromoVideoSection(settings) {
 
   const ytId = extractYouTubeId(pv.youtube_url);
   const targetRoute = pv.cta_target ? `#/${pv.cta_target.replace(/^#?\/?/, "")}` : "#/academy";
-  const ctaText = pv.cta_text || "Mulai di Asix Academy";
+  const badgeText = String(pv.badge_text ?? "").trim();
+  const ctaText = pv.cta_text || "Yuk Mulai Belajar";
   const title = pv.title || "Kenalan dengan Ekosistem ASIX STUDIO";
   const desc = pv.description || "Tonton cuplikan singkat bagaimana Asix Academy, Asix Store, dan koleksi Skill AI kami membantu kamu berkarya lebih cepat.";
 
@@ -429,7 +427,7 @@ function renderPromoVideoSection(settings) {
           </div>
 
           <div class="promo-copy">
-            <span class="eyebrow-pill">🎬 Video Sorotan</span>
+            ${badgeText ? `<span class="eyebrow-pill">${escapeHtml(badgeText)}</span>` : ""}
             <h2>${escapeHtml(title)}</h2>
             <p>${escapeHtml(desc)}</p>
             <div style="display:flex;flex-wrap:wrap;gap:10px;">
@@ -545,7 +543,7 @@ function renderModulsBlock(moduls) {
         <div class="section-head">
           <div>
             <span class="eyebrow-pill">🎓 Asix Academy</span>
-            <h2>Sorotan Modul Unggulan</h2>
+            <h2>Modul Belajar</h2>
             <p>${usingSample ? "Pratinjau katalog kelas — tambahkan modul di Panel Super Admin agar langsung tampil di sini." : "Pelajari langkah demi langkah dengan progres belajar tersimpan otomatis."}</p>
           </div>
           <a href="#/academy" class="btn btn-secondary btn-sm">Lihat Semua Modul →</a>
@@ -855,15 +853,15 @@ export async function renderHomePage(mountEl) {
     ${renderStoreBlock(products)}
     ${renderContentStrip({
       badge: "📚 Asix Library",
-      title: "Referensi & Panduan Terbaru",
-      subtitle: "Kartu visual panduan belajar publik dan referensi eksklusif member.",
+      title: "Hasil Karya",
+      subtitle: "Referensi karya member, jadikan inspirasi untuk memulai berkarya.",
       route: "library",
       items: libraryItems.length > 0 ? libraryItems : SAMPLE_LIBRARY,
       icon: "📚"
     })}
     ${renderContentStrip({
       badge: "📰 Asix Today",
-      title: "Update & Pengumuman Terbaru",
+      title: "Update dan Info Terbaru",
       subtitle: "Kabar terbaru seputar rilis fitur, modul, dan promo ASIX STUDIO.",
       route: "today",
       items: todayItems.length > 0 ? todayItems : SAMPLE_TODAY,

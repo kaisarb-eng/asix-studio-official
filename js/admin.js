@@ -1357,6 +1357,10 @@ function renderSettingsTab(panelEl, settings) {
           <label for="inpPromoUrl">Link YouTube Video Promo (kosongkan untuk mode Placeholder)</label>
           <input id="inpPromoUrl" type="url" placeholder="https://www.youtube.com/watch?v=..." value="${escapeHtml(pv.youtube_url || "")}" />
         </div>
+        <div class="field">
+          <label for="inpPromoBadge">Teks Badge / Keterangan di Atas Judul Video (kosongkan jika ingin disembunyikan)</label>
+          <input id="inpPromoBadge" type="text" placeholder="Contoh: 🎬 Cuplikan Singkat ASIX STUDIO" value="${escapeHtml(pv.badge_text ?? "")}" />
+        </div>
         <div class="form-grid-2">
           <div class="field">
             <label for="inpPromoTitle">Judul Blok Video</label>
@@ -1364,7 +1368,7 @@ function renderSettingsTab(panelEl, settings) {
           </div>
           <div class="field">
             <label for="inpPromoCta">Teks Tombol CTA</label>
-            <input id="inpPromoCta" type="text" value="${escapeHtml(pv.cta_text || "Mulai di Asix Academy")}" />
+            <input id="inpPromoCta" type="text" value="${escapeHtml(pv.cta_text || "Yuk Mulai Belajar")}" />
           </div>
         </div>
         <div class="field">
@@ -1592,9 +1596,10 @@ function bindSettingsForm(initialSettings) {
       promo_video: {
         enabled: document.getElementById("chkPromoEnabled").checked,
         youtube_url: document.getElementById("inpPromoUrl").value.trim(),
+        badge_text: document.getElementById("inpPromoBadge").value.trim(),
         title: document.getElementById("inpPromoTitle").value.trim(),
         description: document.getElementById("inpPromoDesc").value.trim(),
-        cta_text: document.getElementById("inpPromoCta").value.trim() || "Mulai di Asix Academy",
+        cta_text: document.getElementById("inpPromoCta").value.trim() || "Yuk Mulai Belajar",
         cta_target: "academy"
       },
       running_text: runningLines,

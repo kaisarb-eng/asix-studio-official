@@ -25,24 +25,24 @@ import {
 const PANEL_CONFIG = {
   library: {
     pill: "📚 Asix Library",
-    title: "Katalog Template, Demo & Referensi Visual",
-    desc: "Eksplorasi demo aplikasi white-label, panduan praktis, dan koleksi referensi visual resmi dari ASIX STUDIO.",
+    title: "Hasil Karya",
+    desc: "Referensi karya member, jadikan inspirasi untuk memulai berkarya.",
     icon: "📚",
     ctaLabel: "Lihat Detail",
     linkLabel: "🚀 Buka Demo / Link ↗"
   },
   today: {
     pill: "📰 Asix Today",
-    title: "Berita AI, Tips & Pengumuman Terbaru",
-    desc: "Kabar terbaru seputar perkembangan AI, tips prompting, serta pengumuman rilis fitur resmi dari ASIX STUDIO.",
+    title: "Update dan Info Terbaru",
+    desc: "Kabar terbaru seputar rilis fitur, modul, tips AI, dan info resmi dari ASIX STUDIO.",
     icon: "📰",
     ctaLabel: "Baca Artikel",
     linkLabel: "🔗 Sumber / Tautan ↗"
   },
   tools: {
     pill: "🛠️ Asix Tools",
-    title: "Koleksi Tools, Skill AI & Utilitas Resmi",
-    desc: "Kumpulan tools gratis, skill AI, dan bonus aplikasi interaktif yang siap membantu produktivitas harian Anda.",
+    title: "Asix Serba-Serbi",
+    desc: "Berbagai tools gratis, skill AI, dan game interaktif siap pakai dari ASIX STUDIO.",
     icon: "🛠️",
     ctaLabel: "Lihat Detail",
     linkLabel: "🚀 Buka Tools Sekarang ↗"
