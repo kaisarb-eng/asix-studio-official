@@ -1,0 +1,1955 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Workflow Web App Hybrid Asix Studio — Peta Alur Kerja Asix Academy</title>
+  <meta name="description" content="Peta Alur Kerja resmi Asix Studio untuk membangun & meng-upgrade Web App Hybrid White-Label (Google Apps Script, Google Sheets/Drive, GitHub & Vercel) bagi Member Asix Academy." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --accent: #FF6B00;
+      --accent-hover: #ff8229;
+      --accent-soft: rgba(255, 107, 0, 0.14);
+      --accent-border: rgba(255, 107, 0, 0.35);
+      --emerald: #10B981;
+      --emerald-soft: rgba(16, 185, 129, 0.14);
+      --sky: #38BDF8;
+      --sky-soft: rgba(56, 189, 248, 0.14);
+      --amber: #F59E0B;
+      --amber-soft: rgba(245, 158, 11, 0.14);
+      --rose: #F43F5E;
+      --rose-soft: rgba(244, 63, 94, 0.14);
+      --violet: #A78BFA;
+      --violet-soft: rgba(167, 139, 250, 0.14);
+
+      /* Dark Mode Default (#111111 Asix Studio) */
+      --bg: #0E0F12;
+      --bg-mesh-1: rgba(255, 107, 0, 0.16);
+      --bg-mesh-2: rgba(56, 189, 248, 0.08);
+      --bg-mesh-3: rgba(16, 185, 129, 0.07);
+      --glass: rgba(23, 25, 31, 0.72);
+      --glass-strong: rgba(20, 22, 28, 0.88);
+      --surface: #17191F;
+      --surface-2: #1F222A;
+      --surface-inset: #13151A;
+      --text: #F4F5F7;
+      --text-muted: #A1A7B5;
+      --text-dim: #707787;
+      --border: rgba(255, 255, 255, 0.09);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --shadow: 0 20px 50px rgba(0, 0, 0, 0.45);
+      --shadow-sm: 0 8px 24px rgba(0, 0, 0, 0.28);
+      --radius-xl: 24px;
+      --radius-lg: 18px;
+      --radius-md: 14px;
+      --radius-pill: 999px;
+      --font: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    html[data-theme="light"] {
+      --bg: #F3F5F9;
+      --bg-mesh-1: rgba(255, 107, 0, 0.14);
+      --bg-mesh-2: rgba(56, 189, 248, 0.12);
+      --bg-mesh-3: rgba(16, 185, 129, 0.10);
+      --glass: rgba(255, 255, 255, 0.76);
+      --glass-strong: rgba(255, 255, 255, 0.90);
+      --surface: #FFFFFF;
+      --surface-2: #F0F3F8;
+      --surface-inset: #ECEFF5;
+      --text: #111318;
+      --text-muted: #525969;
+      --text-dim: #7B8394;
+      --border: rgba(17, 19, 24, 0.09);
+      --border-strong: rgba(17, 19, 24, 0.16);
+      --shadow: 0 20px 50px rgba(17, 24, 39, 0.09);
+      --shadow-sm: 0 8px 20px rgba(17, 24, 39, 0.06);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      font-family: var(--font);
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      min-height: 100vh;
+      overflow-x: hidden;
+      background-image:
+        radial-gradient(circle at 12% 8%, var(--bg-mesh-1) 0%, transparent 38%),
+        radial-gradient(circle at 88% 18%, var(--bg-mesh-2) 0%, transparent 36%),
+        radial-gradient(circle at 50% 82%, var(--bg-mesh-3) 0%, transparent 42%);
+      background-attachment: fixed;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    a { color: inherit; text-decoration: none; }
+    button { font-family: inherit; cursor: pointer; }
+
+    /* ===== STICKY TOP WRAPPER: RUNNING TEXT + HEADER ===== */
+    .top-sticky-wrap {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+    }
+
+    .running-bar {
+      background: linear-gradient(90deg, #111111 0%, #1d1510 50%, #111111 100%);
+      color: #FFFFFF;
+      border-bottom: 1px solid rgba(255, 107, 0, 0.45);
+      overflow: hidden;
+      white-space: nowrap;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      height: 34px;
+      display: flex;
+      align-items: center;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+    .marquee-track {
+      display: inline-flex;
+      align-items: center;
+      gap: 42px;
+      padding-left: 100%;
+      will-change: transform;
+      animation: asix-marquee 30s linear infinite;
+    }
+    .running-bar:hover .marquee-track { animation-play-state: paused; }
+    .marquee-dot {
+      display: inline-block;
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--accent);
+      margin-right: 8px;
+      vertical-align: middle;
+    }
+    @keyframes asix-marquee {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-100%); }
+    }
+
+    .site-header {
+      background: var(--glass);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .header-inner {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .brand-mark {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #FF6B00 0%, #FF8E3C 100%);
+      color: #FFFFFF;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 15px;
+      letter-spacing: -0.04em;
+      flex-shrink: 0;
+      box-shadow: 0 6px 18px rgba(255, 107, 0, 0.35);
+    }
+    .brand-text {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.15;
+    }
+    .brand-name { font-weight: 800; font-size: 15px; letter-spacing: -0.01em; }
+    .brand-sub { font-size: 11px; color: var(--text-muted); font-weight: 500; }
+
+    .header-nav {
+      display: none;
+      align-items: center;
+      gap: 4px;
+    }
+    .header-nav a {
+      padding: 7px 12px;
+      border-radius: var(--radius-pill);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+      transition: background 0.18s ease, color 0.18s ease;
+    }
+    .header-nav a:hover {
+      background: var(--surface-2);
+      color: var(--text);
+    }
+
+    .header-actions { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+    .icon-btn {
+      height: 38px;
+      padding: 0 12px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: transform 0.15s ease, border-color 0.18s ease, background 0.18s ease;
+    }
+    .icon-btn:hover { border-color: var(--accent-border); transform: translateY(-1px); }
+    .icon-btn.only-icon { width: 38px; padding: 0; justify-content: center; }
+
+    /* ===== LAYOUT ===== */
+    .container {
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 28px 20px 96px;
+    }
+
+    section { margin-top: 44px; scroll-margin-top: 110px; }
+
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      padding: 5px 12px;
+      border-radius: var(--radius-pill);
+      margin-bottom: 8px;
+    }
+    h2 {
+      margin: 0;
+      font-size: clamp(22px, 3vw, 29px);
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      line-height: 1.2;
+    }
+    .section-desc {
+      margin: 6px 0 0;
+      font-size: 14px;
+      color: var(--text-muted);
+      max-width: 680px;
+    }
+
+    /* ===== HERO (GLASSMORPHISM KEY ELEMENT) ===== */
+    .hero-card {
+      background: var(--glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-xl);
+      padding: clamp(24px, 4vw, 44px);
+      box-shadow: var(--shadow);
+      position: relative;
+      overflow: hidden;
+    }
+    .hero-card::after {
+      content: "";
+      position: absolute;
+      inset: -1px;
+      border-radius: inherit;
+      padding: 1px;
+      background: linear-gradient(135deg, rgba(255,107,0,0.45), transparent 35%, transparent 65%, rgba(56,189,248,0.35));
+      -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
+      -webkit-mask-composite: xor;
+      mask-composite: exclude;
+      pointer-events: none;
+    }
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 28px;
+      align-items: center;
+    }
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px;
+      border-radius: var(--radius-pill);
+      background: #FF6B00;
+      color: #FFFFFF;
+      font-size: 12px;
+      font-weight: 700;
+      box-shadow: 0 8px 20px rgba(255, 107, 0, 0.35);
+      margin-bottom: 16px;
+    }
+    .hero-title {
+      margin: 0;
+      font-size: clamp(28px, 4.8vw, 48px);
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+    }
+    /* Animasi Hero ringan CSS GPU: Gelombang huruf kiri->kanan */
+    .wave-text {
+      display: inline-block;
+      color: var(--accent);
+      white-space: nowrap;
+    }
+    .wave-text span {
+      display: inline-block;
+      will-change: transform, opacity;
+      animation: asix-wave 2.8s ease-in-out infinite;
+    }
+    @keyframes asix-wave {
+      0%, 100% { transform: translateY(0); }
+      22% { transform: translateY(-4px); }
+      44% { transform: translateY(0); }
+    }
+
+    .hero-sub {
+      margin: 14px 0 22px;
+      font-size: clamp(14px, 1.8vw, 17px);
+      color: var(--text-muted);
+      max-width: 620px;
+    }
+    .hero-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 24px;
+    }
+    .chip {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: var(--radius-pill);
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .hero-cta-row { display: flex; flex-wrap: wrap; gap: 10px; }
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 22px;
+      border-radius: var(--radius-pill);
+      border: none;
+      background: linear-gradient(135deg, #FF6B00 0%, #FF8224 100%);
+      color: #FFFFFF;
+      font-size: 14px;
+      font-weight: 700;
+      box-shadow: 0 10px 24px rgba(255, 107, 0, 0.35);
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+    }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 14px 28px rgba(255, 107, 0, 0.42); }
+    .btn-ghost {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 20px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 14px;
+      font-weight: 600;
+      transition: border-color 0.16s ease, transform 0.16s ease;
+    }
+    .btn-ghost:hover { border-color: var(--accent); transform: translateY(-1px); }
+
+    /* Hero Side Summary Mini Panel */
+    .hero-metrics {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+    .metric-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      box-shadow: var(--shadow-sm);
+    }
+    .metric-num {
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--accent);
+      line-height: 1.1;
+      letter-spacing: -0.02em;
+    }
+    .metric-label { font-size: 12px; font-weight: 700; margin-top: 6px; }
+    .metric-note { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+    /* ===== SCENARIO SWITCHER & WORKFLOW ===== */
+    .switcher-bar {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 6px;
+      border-radius: var(--radius-lg);
+      background: var(--glass);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      margin-bottom: 18px;
+    }
+    .tab-btn {
+      padding: 10px 16px;
+      border-radius: 13px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 13px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.2s ease;
+    }
+    .tab-btn.active {
+      background: var(--accent);
+      color: #FFFFFF;
+      box-shadow: 0 6px 16px rgba(255, 107, 0, 0.35);
+    }
+    .tab-btn:not(.active):hover { background: var(--surface-2); color: var(--text); }
+
+    .scenario-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      padding: 12px 16px;
+      border-radius: var(--radius-md);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      margin-bottom: 18px;
+      font-size: 13px;
+    }
+    .meta-pill {
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .pill-orange { background: var(--accent-soft); color: var(--accent); }
+    .pill-sky { background: var(--sky-soft); color: var(--sky); }
+    .pill-emerald { background: var(--emerald-soft); color: var(--emerald); }
+    .pill-violet { background: var(--violet-soft); color: var(--violet); }
+    .pill-amber { background: var(--amber-soft); color: var(--amber); }
+    .pill-rose { background: var(--rose-soft); color: var(--rose); }
+
+    /* Step Flow Strip */
+    .flow-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .step-node {
+      text-align: left;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      position: relative;
+      transition: transform 0.16s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .step-node:hover {
+      transform: translateY(-2px);
+      border-color: var(--border-strong);
+    }
+    .step-node.active {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px var(--accent-soft), var(--shadow-sm);
+      background: var(--surface-2);
+    }
+    .step-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .step-num {
+      width: 28px;
+      height: 28px;
+      border-radius: 9px;
+      display: grid;
+      place-items: center;
+      font-size: 13px;
+      font-weight: 800;
+      background: var(--surface-inset);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+    .step-node.active .step-num {
+      background: var(--accent);
+      color: #FFFFFF;
+      border-color: var(--accent);
+    }
+    .step-phase {
+      font-size: 10px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: 3px 8px;
+      border-radius: var(--radius-pill);
+    }
+    .step-title { font-size: 14px; font-weight: 800; line-height: 1.25; }
+    .step-skill {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: auto;
+    }
+
+    /* Step Inspector Panel (Glass Key Element) */
+    .inspector-card {
+      background: var(--glass);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--accent-border);
+      border-radius: var(--radius-xl);
+      padding: clamp(18px, 3vw, 28px);
+      box-shadow: var(--shadow-sm);
+    }
+    .inspector-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+    .inspector-title {
+      margin: 4px 0 0;
+      font-size: clamp(18px, 2.5vw, 22px);
+      font-weight: 800;
+    }
+    .inspector-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+    .info-tile {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 15px;
+    }
+    .info-tile-label {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .info-tile ul {
+      margin: 0;
+      padding-left: 18px;
+      font-size: 13.5px;
+      color: var(--text);
+    }
+    .info-tile li + li { margin-top: 5px; }
+    .inspector-nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+    .nav-step-btn {
+      padding: 9px 16px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 700;
+      transition: all 0.15s ease;
+    }
+    .nav-step-btn:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+    .nav-step-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* ===== ECOSYSTEM CARDS ===== */
+    .cards-3 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+    .skill-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: var(--shadow-sm);
+    }
+    .skill-card.featured {
+      border-color: var(--accent-border);
+      box-shadow: 0 0 0 1px var(--accent-soft), var(--shadow-sm);
+    }
+    .skill-code {
+      font-family: var(--mono);
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--accent);
+    }
+    .skill-card p { margin: 0; font-size: 13.5px; color: var(--text-muted); }
+    .skill-list {
+      margin: 4px 0 0;
+      padding-left: 18px;
+      font-size: 13px;
+      color: var(--text);
+    }
+    .skill-list li + li { margin-top: 5px; }
+
+    /* ===== ARCHITECTURE + FILE TREE ===== */
+    .arch-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+    .panel-solid {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      box-shadow: var(--shadow-sm);
+    }
+    .panel-solid h3 {
+      margin: 0 0 4px;
+      font-size: 16px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .panel-sub {
+      margin: 0 0 14px;
+      font-size: 12.5px;
+      color: var(--text-muted);
+    }
+    .file-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      background: var(--surface-inset);
+      border: 1px solid var(--border);
+      margin-bottom: 8px;
+      font-size: 12.5px;
+    }
+    .file-row:last-child { margin-bottom: 0; }
+    .file-name {
+      font-family: var(--mono);
+      font-weight: 700;
+      color: var(--text);
+      white-space: nowrap;
+    }
+    .file-role {
+      color: var(--text-muted);
+      text-align: right;
+      font-size: 12px;
+    }
+    .arch-alert {
+      margin-top: 12px;
+      padding: 11px 14px;
+      border-radius: 12px;
+      background: var(--amber-soft);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      color: var(--text);
+      font-size: 12.5px;
+    }
+
+    /* ===== LINE THRESHOLD GUIDE ===== */
+    .threshold-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+    .tier-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .tier-bar {
+      height: 8px;
+      border-radius: var(--radius-pill);
+      background: var(--surface-inset);
+      overflow: hidden;
+    }
+    .tier-fill { height: 100%; border-radius: inherit; }
+    .tier-range { font-family: var(--mono); font-size: 15px; font-weight: 800; }
+    .tier-action { font-size: 13px; font-weight: 700; }
+    .tier-desc { font-size: 12.5px; color: var(--text-muted); margin: 0; }
+
+    /* ===== MULTI-CLIENT WHITE LABEL SVG DIAGRAM ===== */
+    .diagram-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-xl);
+      padding: 20px;
+      overflow-x: auto;
+      box-shadow: var(--shadow-sm);
+    }
+    .wl-flow {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+      align-items: center;
+    }
+    .wl-box {
+      border: 1px solid var(--border-strong);
+      background: var(--surface-inset);
+      border-radius: var(--radius-md);
+      padding: 16px;
+      text-align: center;
+    }
+    .wl-box.master {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+    .wl-clients {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+    .wl-arrow {
+      text-align: center;
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--accent);
+      line-height: 1;
+    }
+    .wl-client-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      font-size: 12.5px;
+    }
+    .wl-client-card code {
+      font-family: var(--mono);
+      font-size: 11px;
+      background: var(--surface-2);
+      padding: 4px 8px;
+      border-radius: 7px;
+      color: var(--accent);
+      white-space: nowrap;
+    }
+
+    /* ===== CHECKLIST INTERAKTIF ===== */
+    .checklist-header-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 18px;
+      background: var(--glass);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      margin-bottom: 14px;
+    }
+    .progress-wrap {
+      flex: 1;
+      min-width: 180px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .progress-track {
+      flex: 1;
+      height: 10px;
+      border-radius: var(--radius-pill);
+      background: var(--surface-inset);
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #FF6B00, #10B981);
+      border-radius: inherit;
+      transition: width 0.25s ease;
+    }
+    .checklist-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+    .check-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      padding: 14px 16px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      cursor: pointer;
+      transition: border-color 0.16s ease, background 0.16s ease;
+      user-select: none;
+    }
+    .check-item:hover { border-color: var(--border-strong); }
+    .check-item.done {
+      border-color: rgba(16, 185, 129, 0.4);
+      background: rgba(16, 185, 129, 0.06);
+    }
+    .check-box {
+      width: 22px;
+      height: 22px;
+      border-radius: 7px;
+      border: 2px solid var(--border-strong);
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+      margin-top: 1px;
+      font-size: 13px;
+      font-weight: 800;
+      color: transparent;
+      transition: all 0.15s ease;
+    }
+    .check-item.done .check-box {
+      background: var(--emerald);
+      border-color: var(--emerald);
+      color: #FFFFFF;
+    }
+    .check-title { font-size: 13.5px; font-weight: 700; display: block; }
+    .check-desc { font-size: 12.5px; color: var(--text-muted); margin-top: 2px; display: block; }
+
+    /* ===== PROMPT STARTER KITS ===== */
+    .prompt-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+    }
+    .prompt-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .prompt-pre {
+      margin: 0;
+      padding: 14px;
+      border-radius: 12px;
+      background: var(--surface-inset);
+      border: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 12px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: var(--text);
+    }
+    .copy-btn {
+      padding: 7px 14px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--accent-border);
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-size: 12px;
+      font-weight: 700;
+      transition: all 0.15s ease;
+    }
+    .copy-btn:hover { background: var(--accent); color: #FFFFFF; }
+
+    /* ===== FOOTER BRANDING ASIX STUDIO ===== */
+    .footer-card {
+      margin-top: 52px;
+      background: var(--glass);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--accent-border);
+      border-radius: var(--radius-xl);
+      padding: 28px 22px;
+      text-align: center;
+      box-shadow: var(--shadow-sm);
+    }
+    .footer-brand { font-size: 15px; font-weight: 800; color: var(--text); }
+    .footer-brand span { color: var(--accent); }
+    .footer-sub { font-size: 13px; color: var(--text-muted); margin: 6px 0 16px; }
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    /* ===== FLOATING WHATSAPP (ADAPTIF: BULAT 46x46 DI HP, PIL DI LAPTOP) ===== */
+    .wa-float {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      z-index: 60;
+      height: 46px;
+      width: 46px;
+      border-radius: var(--radius-pill);
+      background: #25D366;
+      color: #FFFFFF;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: 0 10px 26px rgba(37, 211, 102, 0.4);
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+    .wa-float:hover { transform: translateY(-2px) scale(1.03); box-shadow: 0 14px 30px rgba(37, 211, 102, 0.5); }
+    .wa-float-label { display: none; white-space: nowrap; }
+
+    /* ===== TOAST ===== */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 24px;
+      transform: translateX(-50%) translateY(20px);
+      background: #111318;
+      color: #FFFFFF;
+      border: 1px solid rgba(255, 107, 0, 0.55);
+      padding: 10px 18px;
+      border-radius: var(--radius-pill);
+      font-size: 13px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 80;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.4);
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    /* ===== RESPONSIVE ===== */
+    @media (min-width: 768px) {
+      .header-nav { display: flex; }
+      .hero-grid { grid-template-columns: 1.45fr 1fr; }
+      .flow-grid { grid-template-columns: repeat(6, 1fr); }
+      .inspector-grid { grid-template-columns: repeat(3, 1fr); }
+      .cards-3 { grid-template-columns: repeat(3, 1fr); }
+      .arch-grid { grid-template-columns: 1fr 1.25fr; }
+      .threshold-grid { grid-template-columns: repeat(4, 1fr); }
+      .checklist-grid { grid-template-columns: repeat(2, 1fr); }
+      .wl-flow { grid-template-columns: 1fr auto 1.35fr; }
+      .wl-arrow { transform: rotate(-90deg); }
+      .wa-float { width: auto; padding: 0 18px; }
+      .wa-float-label { display: inline; }
+    }
+
+    @media (max-width: 767px) {
+      .flow-grid { grid-template-columns: repeat(2, 1fr); }
+      .file-row { flex-direction: column; align-items: flex-start; gap: 3px; }
+      .file-role { text-align: left; }
+    }
+
+    /* Hormati prefers-reduced-motion */
+    @media (prefers-reduced-motion: reduce) {
+      .marquee-track, .wave-text span { animation: none !important; }
+      * { scroll-behavior: auto !important; transition-duration: 0.01ms !important; }
+    }
+
+    /* Print / Export PDF rapi */
+    @media print {
+      body { background: #FFFFFF !important; color: #111111 !important; }
+      .top-sticky-wrap, .wa-float, .toast, .copy-btn, .inspector-nav, .switcher-bar, .hero-cta-row { display: none !important; }
+      .hero-card, .inspector-card, .panel-solid, .skill-card, .tier-card, .check-item, .diagram-card, .footer-card {
+        backdrop-filter: none !important;
+        box-shadow: none !important;
+        border: 1px solid #D1D5DB !important;
+        background: #FFFFFF !important;
+        color: #111111 !important;
+        break-inside: avoid;
+      }
+      section { margin-top: 24px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- WRAPPER STICKY: RUNNING TEXT DI ATAS HEADER -->
+  <div class="top-sticky-wrap">
+    <div class="running-bar" aria-label="Pengumuman Asix Studio">
+      <div class="marquee-track">
+        <span><i class="marquee-dot"></i>Panduan Resmi Asix Academy untuk Member Asix — Workflow Web App Hybrid White-Label</span>
+        <span><i class="marquee-dot"></i>Arsitektur: Google Apps Script (setup.gs + code.gs) + Sheets/Drive + GitHub &amp; Vercel</span>
+        <span><i class="marquee-dot"></i>Pisahkan Chat 1 (Perencanaan PRD) dan Chat 2 (Eksekusi Kode) agar minim revisi &amp; anti-error</span>
+        <span><i class="marquee-dot"></i>Bantuan &amp; Order Custom Web App: Hub Asix Studio 0851-1314-8357</span>
+        <span><i class="marquee-dot"></i>Panduan Resmi Asix Academy untuk Member Asix — Workflow Web App Hybrid White-Label</span>
+        <span><i class="marquee-dot"></i>Arsitektur: Google Apps Script (setup.gs + code.gs) + Sheets/Drive + GitHub &amp; Vercel</span>
+      </div>
+    </div>
+
+    <header class="site-header">
+      <div class="header-inner">
+        <a href="#top" class="brand">
+          <div class="brand-mark" aria-hidden="true">A6</div>
+          <div class="brand-text">
+            <span class="brand-name">Asix Studio</span>
+            <span class="brand-sub">Workflow Web App Hybrid</span>
+          </div>
+        </a>
+
+        <nav class="header-nav" aria-label="Navigasi halaman">
+          <a href="#alur">Alur Kerja</a>
+          <a href="#skill">Ekosistem Skill</a>
+          <a href="#struktur">Struktur File</a>
+          <a href="#whitelabel">Multi-Klien</a>
+          <a href="#checklist">Checklist</a>
+          <a href="#prompt">Prompt Siap Pakai</a>
+        </nav>
+
+        <div class="header-actions">
+          <button type="button" class="icon-btn" id="btnPrint" title="Cetak atau Simpan PDF">🖨️ <span>PDF</span></button>
+          <button type="button" class="icon-btn only-icon" id="btnTheme" title="Ganti Mode Terang / Gelap" aria-label="Ganti Mode Terang atau Gelap">☀️</button>
+        </div>
+      </div>
+    </header>
+  </div>
+
+  <main class="container" id="top">
+    <!-- HERO -->
+    <section class="hero-card" style="margin-top:0;">
+      <div class="hero-grid">
+        <div>
+          <div class="hero-badge">✓ Peta Alur Kerja Resmi · Asix Academy</div>
+          <h1 class="hero-title">
+            Workflow Web App Hybrid
+            <span class="wave-text" id="heroWave">Asix Studio</span>
+          </h1>
+          <p class="hero-sub">
+            Panduan visual praktis untuk <strong>Member Asix</strong> dalam membangun maupun meng-upgrade web app <strong>White-Label Hybrid</strong> (Google Apps Script + Sheets/Drive + GitHub &amp; Vercel) secara rapi, cepat, minim revisi, dan siap diduplikasi ke banyak klien.
+          </p>
+          <div class="hero-chips">
+            <span class="chip">🧩 Modular &amp; Drag-and-Drop</span>
+            <span class="chip">🛡️ Tanpa API_TOKEN Statis</span>
+            <span class="chip">📱 PWA &amp; 60fps Mobile</span>
+            <span class="chip">🏷️ White-Label Multi-Klien</span>
+          </div>
+          <div class="hero-cta-row">
+            <a href="#alur" class="btn-primary">Lihat Peta Alur Interaktif →</a>
+            <a href="#prompt" class="btn-ghost">Ambil Prompt Starter</a>
+          </div>
+        </div>
+
+        <div class="hero-metrics">
+          <div class="metric-box">
+            <div class="metric-num">2 Chat</div>
+            <div class="metric-label">Terpisah &amp; Fokus</div>
+            <div class="metric-note">Chat 1 khusus PRD, Chat 2 khusus kode</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-num">2 File</div>
+            <div class="metric-label">Backend GAS</div>
+            <div class="metric-note"><code>setup.gs</code> &amp; <code>code.gs</code> (huruf kecil)</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-num">300–600</div>
+            <div class="metric-label">Baris Ideal / File</div>
+            <div class="metric-note">Stabil di AI, ringan direvisi</div>
+          </div>
+          <div class="metric-box">
+            <div class="metric-num">1 → ∞</div>
+            <div class="metric-label">Duplikasi Klien</div>
+            <div class="metric-note">1 repo Vercel, banyak backend klien</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 1: INTERACTIVE WORKFLOW -->
+    <section id="alur">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">01 · Peta Alur Interaktif</span>
+          <h2>Pilih Jalur Pengerjaan Kamu</h2>
+          <p class="section-desc">Klik tab jalur di bawah lalu klik setiap kotak langkah (1–6) untuk melihat skill yang dipakai, bahan yang perlu disiapkan, hasil akhirnya, serta pengaman anti-gagal.</p>
+        </div>
+      </div>
+
+      <div class="switcher-bar" role="tablist" aria-label="Pilih skenario alur kerja">
+        <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-scenario="baru">
+          🚀 Jalur 1: Bangun Baru dari Nol
+        </button>
+        <button type="button" class="tab-btn" role="tab" aria-selected="false" data-scenario="upgrade">
+          🔁 Jalur 2: Upgrade Aplikasi Lama
+        </button>
+      </div>
+
+      <div class="scenario-meta" id="scenarioMeta"></div>
+
+      <div class="flow-grid" id="flowGrid"></div>
+
+      <div class="inspector-card" id="inspectorCard" aria-live="polite">
+        <div class="inspector-head">
+          <div>
+            <span class="meta-pill" id="insPhase">Phase</span>
+            <h3 class="inspector-title" id="insTitle">Judul Langkah</h3>
+          </div>
+          <span class="meta-pill pill-orange" id="insSkill">skill</span>
+        </div>
+
+        <div class="inspector-grid">
+          <div class="info-tile">
+            <div class="info-tile-label" style="color:var(--sky);">📥 Yang Kamu Siapkan</div>
+            <ul id="insInput"></ul>
+          </div>
+          <div class="info-tile">
+            <div class="info-tile-label" style="color:var(--emerald);">📤 Output Langkah Ini</div>
+            <ul id="insOutput"></ul>
+          </div>
+          <div class="info-tile">
+            <div class="info-tile-label" style="color:var(--amber);">🛡️ Pengaman Anti-Gagal</div>
+            <ul id="insGuard"></ul>
+          </div>
+        </div>
+
+        <div class="inspector-nav">
+          <button type="button" class="nav-step-btn" id="btnPrevStep">← Sebelumnya</button>
+          <span style="font-size:12px;font-weight:700;color:var(--text-muted);" id="insCounter">Langkah 1 dari 6</span>
+          <button type="button" class="nav-step-btn" id="btnNextStep">Berikutnya →</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 2: ECOSYSTEM SKILLS -->
+    <section id="skill">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">02 · Pembagian Peran Skill</span>
+          <h2>3 Skill Asix Studio (Tidak Bentrok &amp; Jelas)</h2>
+          <p class="section-desc">Setiap skill punya tugas spesifik. Aturan UI/UX &amp; Mode Upgrade disatukan di <code>asixcodehybrid</code> agar tetap satu sumber kebenaran.</p>
+        </div>
+      </div>
+
+      <div class="cards-3">
+        <article class="skill-card">
+          <span class="meta-pill pill-sky" style="width:fit-content;">Modul 2 · Full GAS</span>
+          <div class="skill-code">asix-arsitek-v3</div>
+          <p><strong>Tetap dipertahankan utuh</strong> untuk Member Asix yang belajar aplikasi Full Google Apps Script (1 link Web App Google).</p>
+          <ul class="skill-list">
+            <li>Fokus PRD untuk <code>google.script.run</code></li>
+            <li>Tetap aman untuk materi &amp; tutorial Modul 2</li>
+            <li>Dilarang menulis kode (khusus perencanaan)</li>
+          </ul>
+        </article>
+
+        <article class="skill-card featured">
+          <span class="meta-pill pill-orange" style="width:fit-content;">Chat 1 · Khusus PRD Hybrid</span>
+          <div class="skill-code">asix-arsitek-hybrid</div>
+          <p>Arsitek PRD khusus <strong>Hybrid GAS</strong> (Bangun Baru &amp; Upgrade) dengan <strong>2 Tahap Intake Mendalam</strong> supaya minim revisi di akhir.</p>
+          <ul class="skill-list">
+            <li>Kunci fitur, skema Sheet, &amp; kontrak endpoint API</li>
+            <li>Kunci tema niche, animasi hero, &amp; Onboarding 7 Elemen</li>
+            <li>Menghasilkan prompt siap tempel ke <code>asixcodehybrid</code></li>
+          </ul>
+        </article>
+
+        <article class="skill-card featured">
+          <span class="meta-pill pill-emerald" style="width:fit-content;">Chat 2 · Eksekusi Kode</span>
+          <div class="skill-code">asixcodehybrid</div>
+          <p>Builder kode Hybrid White-Label lengkap (GAS + GitHub + Vercel) sekaligus menyimpan seluruh standar UI/UX &amp; Mode Upgrade.</p>
+          <ul class="skill-list">
+            <li>Penamaan seragam huruf kecil: <code>setup.gs</code> &amp; <code>code.gs</code></li>
+            <li>Frontend modular otomatis sesuai kompleksitas app</li>
+            <li>Kirim 1 file per giliran (siap unduh drag-and-drop)</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <!-- SECTION 3: ARSITEKTUR FILE & BATAS BARIS -->
+    <section id="struktur">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">03 · Struktur File Modular &amp; Batas Baris</span>
+          <h2>Tata Letak Root GitHub &amp; Panduan Ukuran File</h2>
+          <p class="section-desc">Semua file frontend &amp; aset ikon ditaruh sejajar di folder paling luar (root) GitHub agar path di Vercel tidak pernah putus.</p>
+        </div>
+      </div>
+
+      <div class="arch-grid">
+        <div class="panel-solid">
+          <h3>☁️ Backend Google Apps Script</h3>
+          <p class="panel-sub">Dipasang per klien di Google Sheets → Ekstensi → Apps Script (selalu huruf kecil).</p>
+          <div class="file-row">
+            <span class="file-name">setup.gs</span>
+            <span class="file-role">Inisialisasi tab, kolom, akun owner, folder Drive (aman dijalankan ulang)</span>
+          </div>
+          <div class="file-row">
+            <span class="file-name">code.gs</span>
+            <span class="file-role">REST API JSON (<code>doGet</code>/<code>doPost</code>), SHA-256 + <code>CacheService</code>, upload Drive</span>
+          </div>
+          <div class="arch-alert">
+            ⚠️ <strong>Aturan Emas:</strong> Hindari file <code>.gs</code> duplikat dan jangan memakai <code>API_TOKEN</code> statis. Deploy sebagai <strong>Execute as: Me</strong> &amp; <strong>Who has access: Anyone</strong>.
+          </div>
+        </div>
+
+        <div class="panel-solid">
+          <h3>⚡ Frontend PWA Modular (Root Repo GitHub / Vercel)</h3>
+          <p class="panel-sub">Jumlah file JS menyesuaikan kebutuhan aplikasi — tidak dibatasi kaku bila modul kompleks.</p>
+          <div class="file-row">
+            <span class="file-name">index.html</span>
+            <span class="file-role">Struktur halaman, Onboarding 7 Elemen, modal, script <code>defer</code></span>
+          </div>
+          <div class="file-row">
+            <span class="file-name">styles.css</span>
+            <span class="file-role">Glassmorphism selektif, tema Light/Dark, Sticky Marquee, Hero GPU</span>
+          </div>
+          <div class="file-row">
+            <span class="file-name">app-core.js</span>
+            <span class="file-role">API dual-mode, Onboarding, Ikon Kunci, QR PNG, <code>DOMContentLoaded</code></span>
+          </div>
+          <div class="file-row">
+            <span class="file-name">app-public.js</span>
+            <span class="file-role">Beranda, katalog/status, order/QRIS, halaman Info + Maps paling kanan</span>
+          </div>
+          <div class="file-row">
+            <span class="file-name">app-admin.js</span>
+            <span class="file-role">Login, Panel Admin, CRUD, laporan, pengaturan white-label</span>
+          </div>
+          <div class="file-row">
+            <span class="file-name">app-[modul].js</span>
+            <span class="file-role">Opsional bila fitur besar (mis. <code>app-sopir.js</code>, <code>app-iuran.js</code>, <code>app-pos.js</code>)</span>
+          </div>
+          <div class="file-row">
+            <span class="file-name">manifest.json · sw.js · vercel.json</span>
+            <span class="file-role">PWA install, Network-First (tanpa cache GAS), <code>cleanUrls</code></span>
+          </div>
+          <div class="file-row">
+            <span class="file-name">icon-192.png · icon-512.png · logo-asix.png</span>
+            <span class="file-role">Aset ikon sejajar di root (tambah <code>apple-touch-icon</code>, <code>favicon</code>, <code>og-image</code>)</span>
+          </div>
+        </div>
+      </div>
+
+      <div style="margin-top:18px;">
+        <div class="threshold-grid">
+          <div class="tier-card">
+            <span class="tier-range" style="color:var(--sky);">≤ 300 baris</span>
+            <div class="tier-bar"><div class="tier-fill" style="width:28%;background:var(--sky);"></div></div>
+            <div class="tier-action">Edit Langsung / Code Block</div>
+            <p class="tier-desc">Cocok untuk <code>manifest.json</code>, <code>sw.js</code>, <code>vercel.json</code>, atau revisi kecil <code>styles.css</code>. Cepat diedit langsung di web GitHub.</p>
+          </div>
+          <div class="tier-card" style="border-color:rgba(16,185,129,0.45);">
+            <span class="tier-range" style="color:var(--emerald);">300–600 baris</span>
+            <div class="tier-bar"><div class="tier-fill" style="width:55%;background:var(--emerald);"></div></div>
+            <div class="tier-action">⭐ Zona Paling Ideal</div>
+            <p class="tier-desc">Paling stabil dibuat AI, nyaris tidak pernah terpotong, dan sangat nyaman dirawat per modul oleh Member Asix.</p>
+          </div>
+          <div class="tier-card">
+            <span class="tier-range" style="color:var(--amber);">600–800 baris</span>
+            <div class="tier-bar"><div class="tier-fill" style="width:78%;background:var(--amber);"></div></div>
+            <div class="tier-action">Wajib File Siap Unduh</div>
+            <p class="tier-desc">Batas atas aman untuk file utuh seperti <code>code.gs</code>. Berikan sebagai file download (drag-and-drop ke GitHub), tanpa dump panjang di chat.</p>
+          </div>
+          <div class="tier-card">
+            <span class="tier-range" style="color:var(--rose);">&gt; 800 baris</span>
+            <div class="tier-bar"><div class="tier-fill" style="width:100%;background:var(--rose);"></div></div>
+            <div class="tier-action">Wajib Dipecah Modular</div>
+            <p class="tier-desc">Hindari file tunggal &gt;800–1000 baris karena rawan terpotong, lambat direvisi, atau memicu error generasi saat coding.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 4: MULTI-CLIENT WHITE LABEL -->
+    <section id="whitelabel">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">04 · Skema Jualan Multi-Klien</span>
+          <h2>1 Frontend Master → Banyak Klien &amp; Usaha</h2>
+          <p class="section-desc">Kamu cukup merawat 1 repo GitHub &amp; Vercel per niche. Setiap klien baru punya Google Sheet &amp; Drive sendiri — data 100% terpisah.</p>
+        </div>
+      </div>
+
+      <div class="diagram-card">
+        <div class="wl-flow">
+          <div class="wl-box master">
+            <span class="meta-pill pill-orange">1 Repo Master</span>
+            <h3 style="margin:10px 0 4px;font-size:17px;">GitHub + Vercel</h3>
+            <p style="margin:0;font-size:12.5px;color:var(--text-muted);">Contoh: <code>asix-rental-mobil.vercel.app</code> atau <code>asix-lingkungan-rt.vercel.app</code></p>
+            <div style="margin-top:10px;font-size:11.5px;font-weight:700;color:var(--accent);">Update UI 1× → Semua Klien Ikut Rapi</div>
+          </div>
+
+          <div class="wl-arrow" aria-hidden="true">↓</div>
+
+          <div class="wl-clients">
+            <div class="wl-client-card">
+              <div>
+                <strong>Klien A (Google Sheet + Drive A)</strong>
+                <div style="font-size:11.5px;color:var(--text-muted);"><code>setup.gs</code> → Deploy <code>code.gs</code> → Tema &amp; Logo A</div>
+              </div>
+              <code>?api=ID_A</code>
+            </div>
+            <div class="wl-client-card">
+              <div>
+                <strong>Klien B (Google Sheet + Drive B)</strong>
+                <div style="font-size:11.5px;color:var(--text-muted);"><code>setup.gs</code> → Deploy <code>code.gs</code> → Tema &amp; Logo B</div>
+              </div>
+              <code>?api=ID_B</code>
+            </div>
+            <div class="wl-client-card">
+              <div>
+                <strong>Klien C (Kartu QR Code PNG)</strong>
+                <div style="font-size:11.5px;color:var(--text-muted);">Scan QR langsung masuk katalog tanpa onboarding</div>
+              </div>
+              <code>?api=ID_C</code>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 5: CHECKLIST INTERAKTIF STANDAR ASIX -->
+    <section id="checklist">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">05 · Checklist QA White-Label</span>
+          <h2>10 Standar Wajib Sebelum Rilis ke Klien</h2>
+          <p class="section-desc">Centang progres uji cobamu sendiri — status tersimpan otomatis di browser ini.</p>
+        </div>
+      </div>
+
+      <div class="checklist-header-bar">
+        <div class="progress-wrap">
+          <strong style="font-size:13px;white-space:nowrap;" id="checkCount">0 / 10 Selesai</strong>
+          <div class="progress-track"><div class="progress-fill" id="checkFill"></div></div>
+        </div>
+        <button type="button" class="icon-btn" id="btnResetCheck">↺ Reset Centang</button>
+      </div>
+
+      <div class="checklist-grid" id="checklistGrid"></div>
+    </section>
+
+    <!-- SECTION 6: PROMPT STARTER KITS -->
+    <section id="prompt">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">06 · Prompt Starter Kit</span>
+          <h2>Template Memulai Chat 1 (<code>asix-arsitek-hybrid</code>)</h2>
+          <p class="section-desc">Tinggal salin, sesuaikan bagian nama aplikasi &amp; tujuannya, lalu kirim di chat baru sebelum masuk ke chat coding.</p>
+        </div>
+      </div>
+
+      <div class="arch-grid">
+        <div class="prompt-card">
+          <div class="prompt-head">
+            <div>
+              <span class="meta-pill pill-orange">Jalur 1 · Bangun Baru</span>
+              <h3 style="margin:6px 0 0;font-size:15px;">Template Prompt Bangun dari Nol</h3>
+            </div>
+            <button type="button" class="copy-btn" data-copy="promptBaru">📋 Salin</button>
+          </div>
+          <pre class="prompt-pre" id="promptBaru">Halo, pakai skill asix-arsitek-hybrid ya.
+Saya mau menyusun PRD untuk Mode BANGUN BARU (Hybrid GAS):
+- Nama aplikasi / niche: [mis. Asix Absensi Karyawan]
+- Kode folder Drive: [mis. ASX-ABS]
+- Target pengguna &amp; peran: [mis. Owner, Admin HR, Karyawan]
+- Tujuan: template white-label siap jual &amp; materi Asix Academy.
+- Arsitektur: Hybrid GAS (setup.gs + code.gs) + GitHub &amp; Vercel modular.
+- wa_support default: 0851-1314-8357.
+
+Mulai dari Tahap 1 Intake mendalam dulu ya. Jangan tulis PRD atau kode sebelum saya ACC.</pre>
+        </div>
+
+        <div class="prompt-card">
+          <div class="prompt-head">
+            <div>
+              <span class="meta-pill pill-sky">Jalur 2 · Upgrade Lama</span>
+              <h3 style="margin:6px 0 0;font-size:15px;">Template Prompt Upgrade &amp; White-Label</h3>
+            </div>
+            <button type="button" class="copy-btn" data-copy="promptUpgrade">📋 Salin</button>
+          </div>
+          <pre class="prompt-pre" id="promptUpgrade">Halo, pakai skill asix-arsitek-hybrid ya.
+Saya mau menyusun PRD untuk Mode UPGRADE &amp; WHITE-LABEL:
+- Aplikasi lama: [nama aplikasi] (file aktif terakhir saya lampirkan)
+- Nama template baru: [mis. Asix Lingkungan RT] (kode: ASX-LRT)
+- Tujuan: jadi template white-label siap jual untuk banyak klien + materi Asix Academy.
+- Arsitektur target: Hybrid GAS (setup.gs + code.gs) + GitHub &amp; Vercel modular sesuai standar asixcodehybrid terbaru.
+- Data lokal/khusus demo lama mohon digeneralisasi ke tab pengaturan.
+- wa_support default: 0851-1314-8357.
+
+Mulai dari Tahap 1 Intake mendalam dulu ya. Jangan tulis PRD atau kode sebelum saya ACC.</pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- FOOTER BRANDING -->
+    <footer class="footer-card">
+      <div class="footer-brand">Powered by <span>Asix Studio</span> · Asix Academy</div>
+      <p class="footer-sub">Ingin punya web app hybrid custom white-label sendiri atau belajar membangunnya dari nol?</p>
+      <div class="footer-links">
+        <a href="https://wa.me/6285113148357?text=Halo%20Asix%20Studio%2C%20saya%20mau%20tanya%20soal%20Web%20App%20Hybrid%20White-Label" target="_blank" rel="noopener noreferrer" class="btn-primary">
+          💬 Hub Asix Studio 0851-1314-8357
+        </a>
+        <a href="https://asix-studio-official.vercel.app/" target="_blank" rel="noopener noreferrer" class="btn-ghost">
+          🎓 Buka Asix Academy
+        </a>
+      </div>
+      <p style="margin:14px 0 0;font-size:11px;color:var(--text-dim);">Dokumen panduan visual mandiri · Khusus ekosistem Hybrid GAS (Google Apps Script, Sheets/Drive, GitHub &amp; Vercel)</p>
+    </footer>
+  </main>
+
+  <!-- FLOATING WA ADAPTIF -->
+  <a
+    href="https://wa.me/6285113148357?text=Halo%20Asix%20Studio%2C%20butuh%20bantuan%20workflow%20web%20app%20hybrid"
+    target="_blank"
+    rel="noopener noreferrer"
+    class="wa-float"
+    aria-label="Hubungi WhatsApp Asix Studio 0851-1314-8357"
+  >
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38a9.86 9.86 0 0 0 4.79 1.22h.01c5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.85 9.85 0 0 0 12.04 2zm0 18.15h-.01a8.2 8.2 0 0 1-4.19-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.22 8.22 0 0 1-1.26-4.38c0-4.54 3.7-8.24 8.25-8.24 2.2 0 4.27.86 5.82 2.42a8.2 8.2 0 0 1 2.41 5.83c0 4.54-3.7 8.23-8.23 8.23zm4.52-6.17c-.25-.12-1.47-.72-1.69-.81-.23-.08-.39-.12-.56.13-.16.24-.64.8-.78.97-.15.16-.29.19-.54.06-.25-.12-1.05-.39-2-1.23-.74-.66-1.24-1.47-1.38-1.72-.15-.25-.02-.38.11-.5.11-.11.25-.29.37-.43.13-.15.17-.25.25-.41.08-.17.04-.31-.02-.44-.06-.12-.56-1.34-.76-1.84-.2-.48-.41-.42-.56-.43h-.48c-.17 0-.44.06-.66.31-.23.25-.87.85-.87 2.07 0 1.22.89 2.4 1.01 2.57.12.16 1.75 2.67 4.24 3.75.59.25 1.05.41 1.41.52.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.67-1.18.21-.58.21-1.08.15-1.18-.06-.1-.22-.16-.47-.29z"/>
+    </svg>
+    <span class="wa-float-label">Support Asix</span>
+  </a>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      const SCENARIOS = {
+        baru: {
+          meta: [
+            { cls: "pill-orange", text: "Mode: Bangun Baru dari Nol" },
+            { cls: "pill-emerald", text: "Contoh Sukses: Asix Rental Mobil (ASX-RNT v1.1)" },
+            { cls: "pill-sky", text: "Target: Minim Revisi · Siap Jual Multi-Klien" }
+          ],
+          steps: [
+            {
+              phase: "Chat 1 · PRD", phaseCls: "pill-orange",
+              title: "Intake Mendalam (2 Putaran)",
+              skill: "asix-arsitek-hybrid",
+              input: [
+                "Ide usaha/niche, masalah utama, & nama template.",
+                "Peran pengguna (Owner, Admin, Staff, Publik/Customer).",
+                "Kode singkat aplikasi untuk folder Drive (mis. ASX-ABS)."
+              ],
+              output: [
+                "Rangkuman kebutuhan rapi & batasan bisnis jelas.",
+                "Keputusan fitur: Inti, Sangat Disarankan, & Opsional.",
+                "Skema awal alur pembayaran/QRIS jika dibutuhkan."
+              ],
+              guard: [
+                "Dilarang langsung minta kode di tahap ini.",
+                "Lebih baik detail di awal daripada bongkar pasang di akhir.",
+                "Pastikan semua teks memakai pilihan berkode (a/b/c)."
+              ]
+            },
+            {
+              phase: "Chat 1 · PRD", phaseCls: "pill-orange",
+              title: "Kunci UI, Tema & Kontrak API",
+              skill: "asix-arsitek-hybrid",
+              input: [
+                "Pilih 1 dari 3 gaya animasi Hero yang disukai.",
+                "Pilih palet warna sesuai niche (bukan oranye semua).",
+                "Tentukan teks Onboarding 7 Elemen (pil judul, subjudul, CTA)."
+              ],
+              output: [
+                "PRD Final 8 Section + tabel skema Google Sheets.",
+                "Daftar kontrak endpoint API (doGet/doPost) terkunci.",
+                "Prompt eksekusi siap tempel ke Chat 2."
+              ],
+              guard: [
+                "Wajib ACC Final PRD sebelum pindah ke chat coding.",
+                "Cek wa_support default: 0851-1314-8357 (editable di Admin).",
+                "Tentukan pemecahan modul JS bila fitur > 600 baris."
+              ]
+            },
+            {
+              phase: "Chat 2 · Kode", phaseCls: "pill-emerald",
+              title: "Backend GAS (setup.gs → code.gs)",
+              skill: "asixcodehybrid",
+              input: [
+                "Tempel prompt final hasil asix-arsitek-hybrid.",
+                "Siapkan 1 Google Sheet kosong baru di Google Drive."
+              ],
+              output: [
+                "setup.gs (membuat tab, header rapi, akun owner, folder Drive).",
+                "code.gs (JSON REST API, SHA-256 + CacheService + checkSession).",
+                "URL /exec & ID Deployment (AKfycb...) hasil Deploy Web App."
+              ],
+              guard: [
+                "Selalu pakai huruf kecil: setup.gs & code.gs (tanpa duplikat).",
+                "Tanpa API_TOKEN statis hardcoded.",
+                "Deploy: Execute as Me & Who has access: Anyone; tes endpoint ping."
+              ]
+            },
+            {
+              phase: "Chat 2 · Kode", phaseCls: "pill-emerald",
+              title: "PWA & Styling Dasar",
+              skill: "asixcodehybrid",
+              input: [
+                "Konfirmasi endpoint backend sudah aktif merespons ping.",
+                "Siapkan aset ikon/logo (logo-asix.png, icon-192, icon-512)."
+              ],
+              output: [
+                "manifest.json, sw.js (Network-First), dan vercel.json.",
+                "styles.css (Selective Glassmorphism, Light/Dark, Hero GPU).",
+                "index.html (Onboarding 7 Elemen + struktur seluruh panel)."
+              ],
+              guard: [
+                "Kirim 1 file per giliran (drag-and-drop ke root GitHub).",
+                "sw.js dilarang men-cache URL script.google.com.",
+                "Semua file & ikon wajib sejajar di root repo GitHub."
+              ]
+            },
+            {
+              phase: "Chat 2 · Kode", phaseCls: "pill-emerald",
+              title: "Modul JavaScript Bertahap",
+              skill: "asixcodehybrid",
+              input: [
+                "Balas 'lanjut' tiap 1 modul selesai diunduh & diunggah.",
+                "Tambahkan modul khusus bila aplikasi kompleks."
+              ],
+              output: [
+                "app-core.js (API, Onboarding, Ikon Kunci, QR PNG).",
+                "app-public.js (Halaman publik, order/QRIS, Info + Maps).",
+                "app-admin.js (+ modul ekstra bila perlu, mis. app-pos.js)."
+              ],
+              guard: [
+                "Jaga tiap file di kisaran 300–600 baris (maks ~800 file unduh).",
+                "Bootstrap defer wajib menunggu DOMContentLoaded.",
+                "Cek kecocokan ID DOM dengan index.html & aksi API code.gs."
+              ]
+            },
+            {
+              phase: "Live & Klien", phaseCls: "pill-sky",
+              title: "Deploy Vercel & Uji Multi-Klien",
+              skill: "Checklist QA Asix",
+              input: [
+                "Hubungkan repo GitHub ke Vercel (auto-deploy).",
+                "Masukkan ID Deployment / URL /exec di Onboarding."
+              ],
+              output: [
+                "Aplikasi live siap diinstal di HP (PWA standalone).",
+                "Kartu QR Code PNG dengan link ?api=ID_DEPLOYMENT.",
+                "Master repo siap diduplikat untuk banyak klien."
+              ],
+              guard: [
+                "Uji tampilan HP (WA bulat 46×46px, Running Text sticky).",
+                "Uji upload Logo & QRIS langsung dari galeri HP ke Drive.",
+                "Simpan file aktif terakhir sebagai arsip sebelum revisi."
+              ]
+            }
+          ]
+        },
+        upgrade: {
+          meta: [
+            { cls: "pill-sky", text: "Mode: Upgrade Full GAS / Hybrid Lama → White-Label" },
+            { cls: "pill-orange", text: "Contoh Kasus: asix-rt62-bahagia → asix-lingkungan-rt" },
+            { cls: "pill-amber", text: "Wajib Lampirkan File Aktif Terakhir" }
+          ],
+          steps: [
+            {
+              phase: "Chat 1 · PRD", phaseCls: "pill-orange",
+              title: "Audit File Lama & Peta Data",
+              skill: "asix-arsitek-hybrid",
+              input: [
+                "Lampirkan seluruh file aktif terakhir (GAS & Frontend).",
+                "Daftar fitur lama yang sudah berjalan normal & ingin dikunci.",
+                "Catatan data khusus klien lama (nama RT, jumlah unit, foto)."
+              ],
+              output: [
+                "Audit tab Sheet lama, fungsi backend, dan celah standar baru.",
+                "Daftar elemen lokal yang wajib dipindah ke tab pengaturan.",
+                "Deteksi apakah file frontend perlu dipecah modular."
+              ],
+              guard: [
+                "Dilarang menebak isi file lama tanpa lampiran aktif.",
+                "Jangan buang fungsi yang sudah dipakai rutin oleh klien.",
+                "Tandai nama file lama untuk diseragamkan ke huruf kecil."
+              ]
+            },
+            {
+              phase: "Chat 1 · PRD", phaseCls: "pill-orange",
+              title: "PRD Selisih (Delta) & White-Label",
+              skill: "asix-arsitek-hybrid",
+              input: [
+                "Tentukan fitur baru yang ingin ditambah (mis. QRIS, Info, QR PNG).",
+                "Pilih tema niche baru, animasi Hero, & teks Onboarding 7 Elemen.",
+                "Pastikan kode folder Drive template baru (mis. ASX-LRT)."
+              ],
+              output: [
+                "PRD Delta: Fitur Tetap vs Ditambah vs Digeneralisasi.",
+                "Pemetaan kolom Sheet Lama → Baru (migrasi non-destruktif).",
+                "Prompt Mode Upgrade siap tempel ke asixcodehybrid."
+              ],
+              guard: [
+                "Jangan menimpa atau menghapus kolom data lama klien.",
+                "Sertakan default wa_support 0851-1314-8357 (editable Admin).",
+                "ACC Final PRD sebelum menyentuh satu baris kode pun."
+              ]
+            },
+            {
+              phase: "Chat 2 · Kode", phaseCls: "pill-emerald",
+              title: "Upgrade Non-Destruktif GAS",
+              skill: "asixcodehybrid (Upgrade)",
+              input: [
+                "Backup (Salin) Google Sheet lama sebagai cadangan aman.",
+                "Lampirkan setup.gs & code.gs aktif sebelum revisi."
+              ],
+              output: [
+                "setup.gs aman dijalankan ulang (tambah tab/kolom/key yang kurang).",
+                "code.gs REST JSON bersih tanpa API_TOKEN statis + upload Drive.",
+                "Konversi google.script.run (bila dari Full GAS) → fetch JSON."
+              ],
+              guard: [
+                "Wajib uji setupAplikasi() pada salinan Sheet terlebih dahulu.",
+                "Hapus file .gs duplikat lama bila ada di editor Apps Script.",
+                "Deploy versi baru (Manage Deployments → New version)."
+              ]
+            },
+            {
+              phase: "Chat 2 · Kode", phaseCls: "pill-emerald",
+              title: "Refactor Modular Frontend",
+              skill: "asixcodehybrid (Upgrade)",
+              input: [
+                "Daftar fitur & file lama yang telah diaudit di Chat 1.",
+                "Aset ikon PWA sejajar di root GitHub."
+              ],
+              output: [
+                "Pecah file jumbo menjadi styles.css, index.html, app-core.js, app-public.js, app-admin.js (+ modul sesuai kebutuhan).",
+                "Pasang Onboarding 7 Elemen & Ikon Kunci Owner.",
+                "Tambahkan sw.js Network-First & vercel.json no-cache."
+              ],
+              guard: [
+                "Revisi kecil (≤300 baris) boleh edit di GitHub; file besar wajib unduh.",
+                "Gunakan 1 file per giliran agar bebas error & mudah dicek.",
+                "Pertahankan ID DOM & endpoint yang masih dipakai fitur lama."
+              ]
+            },
+            {
+              phase: "Chat 2 · Kode", phaseCls: "pill-emerald",
+              title: "Pasang Standar UI v1.1",
+              skill: "asixcodehybrid (Upgrade)",
+              input: [
+                "Cek hasil tampilan di layar HP dan laptop.",
+                "Data contoh netral (bukan data pribadi klien lama)."
+              ],
+              output: [
+                "Running Text sticky di atas header + toggle Light/Dark.",
+                "Halaman Info paling kanan + Maps + Kartu QR Code PNG.",
+                "Upload Logo & QRIS tanpa input URL Drive manual + WA HP 46×46px."
+              ],
+              guard: [
+                "Cek animasi Hero tidak menghambat loading awal.",
+                "Jangan pakai backdrop-filter di dalam loop ratusan kartu/baris.",
+                "Freeze Pane tabel lebar hanya di laptop (HP bebas scroll)."
+              ]
+            },
+            {
+              phase: "Live & Klien", phaseCls: "pill-sky",
+              title: "Uji Paralel & Kemas Template",
+              skill: "Checklist QA Asix",
+              input: [
+                "Uji seluruh fitur lama + baru dengan akun dummy & klien asli.",
+                "Buat repo master bersih untuk duplikasi klien berikutnya."
+              ],
+              output: [
+                "Template white-label siap dijual ke banyak klien (mis. RT/RW lain).",
+                "Panduan singkat duplikat Sheet + ?api=ID_DEPLOYMENT.",
+                "Siap dijadikan materi studi kasus Modul Asix Academy."
+              ],
+              guard: [
+                "Pastikan nama/foto demo sudah digeneralisasi (no hardcode klien lama).",
+                "Periksa link medsos & alamat di Pengaturan Admin sebelum demo.",
+                "Catat versi rilis di README agar mudah dirawat jangka panjang."
+              ]
+            }
+          ]
+        }
+      };
+
+      const CHECKLIST = [
+        { title: "Onboarding 7 Elemen Asix Studio", desc: "Oranye #FF6B00, putih, hitam; terima Full URL /exec maupun ID Deployment (AKfycb...)." },
+        { title: "Ikon Kunci Owner (Tersembunyi)", desc: "Ganti backend /exec & reset koneksi disembunyikan dalam modal pop-up khusus Owner." },
+        { title: "Running Text Sticky di Atas Header", desc: "Wrapper sticky agar pengumuman tetap terlihat saat scroll; sembunyi otomatis bila kosong." },
+        { title: "Tema Dinamis Sesuai Niche + Light/Dark", desc: "Color picker auto-kontras luminance; warna Onboarding & watermark tetap Asix Studio." },
+        { title: "Animasi Hero Ringan (CSS GPU)", desc: "Hanya transform & opacity, cepat di HP, dan menghormati prefers-reduced-motion." },
+        { title: "Halaman Info Paling Kanan + Kartu QR PNG", desc: "Profil, jam buka, medsos, Google Maps, dan QR link ?api=ID_DEPLOYMENT siap unduh PNG." },
+        { title: "Upload Logo/Foto & QRIS Tanpa URL Manual", desc: "Kompres otomatis di browser lalu simpan ke Drive; QRIS otomatis tampil saat checkout." },
+        { title: "Keamanan Tanpa API_TOKEN Statis", desc: "Login hash SHA-256 + Session Token CacheService + checkSession di code.gs." },
+        { title: "WA Support 0851-1314-8357 Adaptif", desc: "Pil lengkap di laptop (>=768px), ikon bulat ringkas 46×46px di HP (<768px)." },
+        { title: "Performa 60fps & Script Defer Aman", desc: "Bootstrap menunggu DOMContentLoaded, Glassmorphism selektif, dan sw.js Network-First." }
+      ];
+
+      // 1. Hero Per-Letter Wave
+      const waveEl = document.getElementById("heroWave");
+      if (waveEl) {
+        const text = waveEl.textContent.trim();
+        waveEl.textContent = "";
+        [...text].forEach((ch, idx) => {
+          const sp = document.createElement("span");
+          sp.textContent = ch === " " ? "\u00A0" : ch;
+          sp.style.animationDelay = (idx * 0.08).toFixed(2) + "s";
+          waveEl.appendChild(sp);
+        });
+      }
+
+      // 2. Theme Toggle
+      const root = document.documentElement;
+      const btnTheme = document.getElementById("btnTheme");
+      function applyTheme(t) {
+        root.setAttribute("data-theme", t);
+        btnTheme.textContent = t === "dark" ? "☀️" : "🌙";
+        try { localStorage.setItem("asix_wf_theme", t); } catch (e) {}
+      }
+      let savedTheme = "dark";
+      try { savedTheme = localStorage.getItem("asix_wf_theme") || "dark"; } catch (e) {}
+      applyTheme(savedTheme);
+      btnTheme.addEventListener("click", () => {
+        applyTheme(root.getAttribute("data-theme") === "dark" ? "light" : "dark");
+      });
+
+      // Print / Save PDF
+      document.getElementById("btnPrint").addEventListener("click", () => window.print());
+
+      // 3. Toast helper
+      const toastEl = document.getElementById("toast");
+      let toastTimer = null;
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2200);
+      }
+
+      // 4. Interactive Workflow State
+      let currentScenario = "baru";
+      let currentStep = 0;
+
+      const flowGrid = document.getElementById("flowGrid");
+      const scenarioMeta = document.getElementById("scenarioMeta");
+      const insPhase = document.getElementById("insPhase");
+      const insTitle = document.getElementById("insTitle");
+      const insSkill = document.getElementById("insSkill");
+      const insInput = document.getElementById("insInput");
+      const insOutput = document.getElementById("insOutput");
+      const insGuard = document.getElementById("insGuard");
+      const insCounter = document.getElementById("insCounter");
+      const btnPrev = document.getElementById("btnPrevStep");
+      const btnNext = document.getElementById("btnNextStep");
+
+      function fillList(ul, items) {
+        ul.innerHTML = "";
+        items.forEach((txt) => {
+          const li = document.createElement("li");
+          li.textContent = txt;
+          ul.appendChild(li);
+        });
+      }
+
+      function renderInspector() {
+        const sc = SCENARIOS[currentScenario];
+        const st = sc.steps[currentStep];
+        insPhase.className = "meta-pill " + st.phaseCls;
+        insPhase.textContent = st.phase;
+        insTitle.textContent = (currentStep + 1) + ". " + st.title;
+        insSkill.textContent = st.skill;
+        fillList(insInput, st.input);
+        fillList(insOutput, st.output);
+        fillList(insGuard, st.guard);
+        insCounter.textContent = `Langkah ${currentStep + 1} dari ${sc.steps.length}`;
+        btnPrev.disabled = currentStep === 0;
+        btnNext.disabled = currentStep === sc.steps.length - 1;
+        flowGrid.querySelectorAll(".step-node").forEach((n, idx) => {
+          n.classList.toggle("active", idx === currentStep);
+          n.setAttribute("aria-pressed", idx === currentStep ? "true" : "false");
+        });
+      }
+
+      function renderScenario() {
+        const sc = SCENARIOS[currentScenario];
+        scenarioMeta.innerHTML = "";
+        sc.meta.forEach((m) => {
+          const span = document.createElement("span");
+          span.className = "meta-pill " + m.cls;
+          span.textContent = m.text;
+          scenarioMeta.appendChild(span);
+        });
+
+        flowGrid.innerHTML = "";
+        sc.steps.forEach((st, idx) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "step-node" + (idx === currentStep ? " active" : "");
+          btn.innerHTML = `
+            <div class="step-top">
+              <span class="step-num">${idx + 1}</span>
+              <span class="step-phase ${st.phaseCls}">${st.phase}</span>
+            </div>
+            <div class="step-title">${st.title}</div>
+            <div class="step-skill">${st.skill}</div>
+          `;
+          btn.addEventListener("click", () => {
+            currentStep = idx;
+            renderInspector();
+          });
+          flowGrid.appendChild(btn);
+        });
+        renderInspector();
+      }
+
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const target = btn.getAttribute("data-scenario");
+          if (target === currentScenario) return;
+          currentScenario = target;
+          currentStep = 0;
+          document.querySelectorAll(".tab-btn").forEach((b) => {
+            const active = b === btn;
+            b.classList.toggle("active", active);
+            b.setAttribute("aria-selected", active ? "true" : "false");
+          });
+          renderScenario();
+        });
+      });
+
+      btnPrev.addEventListener("click", () => {
+        if (currentStep > 0) { currentStep--; renderInspector(); }
+      });
+      btnNext.addEventListener("click", () => {
+        const max = SCENARIOS[currentScenario].steps.length - 1;
+        if (currentStep < max) { currentStep++; renderInspector(); }
+      });
+
+      renderScenario();
+
+      // 5. Interactive Checklist (localStorage)
+      const STORAGE_CHECK = "asix_wf_checklist_v1";
+      let doneSet = {};
+      try { doneSet = JSON.parse(localStorage.getItem(STORAGE_CHECK) || "{}") || {}; } catch (e) { doneSet = {}; }
+
+      const checklistGrid = document.getElementById("checklistGrid");
+      const checkCount = document.getElementById("checkCount");
+      const checkFill = document.getElementById("checkFill");
+
+      function updateCheckProgress() {
+        const done = CHECKLIST.reduce((acc, _, i) => acc + (doneSet[i] ? 1 : 0), 0);
+        checkCount.textContent = `${done} / ${CHECKLIST.length} Selesai`;
+        checkFill.style.width = `${Math.round((done / CHECKLIST.length) * 100)}%`;
+      }
+
+      function renderChecklist() {
+        checklistGrid.innerHTML = "";
+        CHECKLIST.forEach((item, i) => {
+          const el = document.createElement("div");
+          el.className = "check-item" + (doneSet[i] ? " done" : "");
+          el.setAttribute("role", "checkbox");
+          el.setAttribute("tabindex", "0");
+          el.setAttribute("aria-checked", doneSet[i] ? "true" : "false");
+          el.innerHTML = `
+            <span class="check-box" aria-hidden="true">✓</span>
+            <div>
+              <span class="check-title">${item.title}</span>
+              <span class="check-desc">${item.desc}</span>
+            </div>
+          `;
+          const toggle = () => {
+            doneSet[i] = !doneSet[i];
+            try { localStorage.setItem(STORAGE_CHECK, JSON.stringify(doneSet)); } catch (e) {}
+            el.classList.toggle("done", !!doneSet[i]);
+            el.setAttribute("aria-checked", doneSet[i] ? "true" : "false");
+            updateCheckProgress();
+          };
+          el.addEventListener("click", toggle);
+          el.addEventListener("keydown", (e) => {
+            if (e.key === " " || e.key === "Enter") { e.preventDefault(); toggle(); }
+          });
+          checklistGrid.appendChild(el);
+        });
+        updateCheckProgress();
+      }
+      renderChecklist();
+
+      document.getElementById("btnResetCheck").addEventListener("click", () => {
+        doneSet = {};
+        try { localStorage.removeItem(STORAGE_CHECK); } catch (e) {}
+        renderChecklist();
+        showToast("Checklist di-reset");
+      });
+
+      // 6. Copy Prompt Buttons
+      document.querySelectorAll("[data-copy]").forEach((btn) => {
+        btn.addEventListener("click", async () => {
+          const target = document.getElementById(btn.getAttribute("data-copy"));
+          if (!target) return;
+          const text = target.textContent;
+          try {
+            await navigator.clipboard.writeText(text);
+            showToast("Prompt berhasil disalin!");
+          } catch (e) {
+            const ta = document.createElement("textarea");
+            ta.value = text;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand("copy");
+            ta.remove();
+            showToast("Prompt berhasil disalin!");
+          }
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
