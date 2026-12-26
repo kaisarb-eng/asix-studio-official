@@ -5,6 +5,7 @@
 // =============================================================================
 
 import { getSiteSettings } from "./theme.js";
+import { trackEvent } from "./analytics.js";
 import { isActiveMember, isSuperAdmin, getAuthState } from "./auth.js";
 import {
   fetchAllProducts,
@@ -306,7 +307,10 @@ function renderCatalogTab(viewport) {
     grid.querySelectorAll("[data-add-cart]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const found = products.find((p) => p.id === btn.dataset.addCart);
-        if (found) addToCart(found, 1);
+        if (found) {
+          addToCart(found, 1);
+          trackEvent({ type: "buy_click", targetId: found.id, targetLabel: found.nama, member: getAuthState().member });
+        }
       });
     });
   };
@@ -599,6 +603,12 @@ export function openCheckoutModal() {
 
       clearCart();
       saveRecentOrderCode(orderId);
+      trackEvent({
+        type: "order_created",
+        targetId: orderId,
+        targetLabel: `Checkout Store (${items.length} item)`,
+        member: getAuthState().member
+      });
       showToast(`Pesanan ${orderId} berhasil dibuat!`, "success", 4000);
       openOrderSuccessModal(orderRecord);
     } catch (err) {
@@ -898,7 +908,295 @@ async function renderTrackOrderTab(viewport) {
 }
 
 // =============================================================================
-// CETAK / SIMPAN INVOICE A4 BERSIH (PRINT WINDOW)
+// UTILITAS BUKA PRINT POPUP STABIL (BLOB URL — BEBAS MACET KLIK BERKALI-KALI)
+// =============================================================================
+
+function openPrintableBlobWindow(html, features = "width=840,height=900") {
+  try {
+    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+    const blobUrl = URL.createObjectURL(blob);
+    const w = window.open(blobUrl, "_blank", features);
+    if (!w) {
+      URL.revokeObjectURL(blobUrl);
+      showToast("Pop-up diblokir browser. Izinkan pop-up untuk mencetak.", "error");
+      return null;
+    }
+    w.focus();
+    setTimeout(() => {
+      try { URL.revokeObjectURL(blobUrl); } catch {}
+    }, 120000);
+    return w;
+  } catch (err) {
+    showToast(`Gagal membuka jendela cetak: ${err.message}`, "error");
+    return null;
+  }
+}
+
+// =============================================================================
+// FORMAT TEKS STRUK THERMAL 58MM UNTUK WHATSAPP (MONOSPACE ```...```)
+// =============================================================================
+
+function padThermalRow(left, right, width = 32) {
+  const l = String(left || "");
+  const r = String(right || "");
+  const space = Math.max(1, width - l.length - r.length);
+  return l + " ".repeat(space) + r;
+}
+
+function centerThermalText(text, width = 32) {
+  const s = String(text || "").trim();
+  if (s.length >= width) return s;
+  const pad = Math.floor((width - s.length) / 2);
+  return " ".repeat(pad) + s;
+}
+
+/**
+ * Menghasilkan pesan WhatsApp bergaya struk thermal 58mm (monospace rapi).
+ */
+export function buildThermalWaText(order, includeTrackLink = true) {
+  const settings = getSiteSettings();
+  const brand = (settings.brand_name || "ASIX STUDIO").toUpperCase();
+  const waAdmin = settings.wa_number || "0851-1314-8357";
+  const code = order.order_id || order.id || "ORD";
+  const tanggal = formatDateIndo(order.tanggal || new Date().toISOString().slice(0, 10));
+  const stMeta = ORDER_STATUS_META[order.status] || { label: order.status || "Lunas" };
+  const cleanStatus = stMeta.label.replace(/^[^a-zA-Z0-9]+\s*/, "");
+  const W = 32;
+  const sep = "-".repeat(W);
+
+  const lines = [
+    centerThermalText(brand, W),
+    centerThermalText("Asix Selalu Itu Keren", W),
+    centerThermalText(`WA: ${waAdmin}`, W),
+    sep,
+    padThermalRow("Kode", code, W),
+    padThermalRow("Tgl", tanggal, W),
+    padThermalRow("Pembeli", String(order.pembeli_nama || "Pelanggan").slice(0, 19), W),
+    padThermalRow("Bayar", String(order.metode_bayar || "TUNAI").toUpperCase(), W),
+    padThermalRow("Status", cleanStatus.slice(0, 20), W),
+    sep
+  ];
+
+  for (const item of (order.items || [])) {
+    const name = String(item.nama || "Produk").slice(0, W);
+    const qty = Number(item.qty) || 1;
+    const price = Number(item.harga) || 0;
+    const sub = Number(item.subtotal) || price * qty;
+    lines.push(name);
+    lines.push(padThermalRow(`${qty} x ${formatRupiah(price)}`, formatRupiah(sub), W));
+  }
+
+  lines.push(sep);
+  lines.push(padThermalRow("Subtotal", formatRupiah(order.subtotal || order.total), W));
+  if (Number(order.diskon) > 0) {
+    lines.push(padThermalRow("Diskon", `-${formatRupiah(order.diskon)}`, W));
+  }
+  lines.push(padThermalRow("TOTAL", formatRupiah(order.total), W));
+
+  if (Number(order.bayar_tunai) > 0) {
+    lines.push(padThermalRow("Diterima", formatRupiah(order.bayar_tunai), W));
+    lines.push(padThermalRow("Kembali", formatRupiah(order.kembalian || 0), W));
+  }
+
+  if (order.catatan) {
+    lines.push(sep);
+    lines.push(`Catatan: ${String(order.catatan).slice(0, 80)}`);
+  }
+
+  lines.push(sep);
+  lines.push(centerThermalText("Terima kasih!", W));
+  lines.push(centerThermalText("asix-studio-official.vercel.app", W));
+
+  const codeBlock = "```\n" + lines.join("\n") + "\n```";
+
+  if (!includeTrackLink) return codeBlock;
+
+  const trackUrl = `https://asix-studio-official.vercel.app/#/store/${encodeURIComponent(code)}`;
+  return [
+    codeBlock,
+    "",
+    `Cek status, invoice & akses produk:`,
+    trackUrl
+  ].join("\n");
+}
+
+// =============================================================================
+// UNDUH GAMBAR STRUK THERMAL 58MM (PNG TAJAM SIAP TEMPEL DI WA)
+// =============================================================================
+
+export function downloadOrderReceiptPng(order) {
+  try {
+    const settings = getSiteSettings();
+    const brand = (settings.brand_name || "ASIX STUDIO").toUpperCase();
+    const waAdmin = settings.wa_number || "0851-1314-8357";
+    const code = order.order_id || order.id || "ORD";
+    const tanggal = formatDateIndo(order.tanggal || new Date().toISOString().slice(0, 10));
+    const stMeta = ORDER_STATUS_META[order.status] || { label: order.status || "Lunas" };
+    const cleanStatus = stMeta.label.replace(/^[^a-zA-Z0-9]+\s*/, "");
+
+    // Susun baris teks struk
+    const rows = [];
+    rows.push({ type: "centerBold", text: brand, size: 28 });
+    rows.push({ type: "center", text: "Asix Selalu Itu Keren", size: 20 });
+    rows.push({ type: "center", text: `WA: ${waAdmin}`, size: 20 });
+    rows.push({ type: "dash" });
+    rows.push({ type: "pair", left: "Kode", right: code, boldRight: true });
+    rows.push({ type: "pair", left: "Tgl", right: tanggal });
+    rows.push({ type: "pair", left: "Pembeli", right: String(order.pembeli_nama || "Pelanggan").slice(0, 22) });
+    rows.push({ type: "pair", left: "Bayar", right: String(order.metode_bayar || "TUNAI").toUpperCase() });
+    rows.push({ type: "pair", left: "Status", right: cleanStatus });
+    rows.push({ type: "dash" });
+
+    for (const item of (order.items || [])) {
+      const qty = Number(item.qty) || 1;
+      const price = Number(item.harga) || 0;
+      const sub = Number(item.subtotal) || price * qty;
+      rows.push({ type: "itemName", text: String(item.nama || "Produk") });
+      rows.push({ type: "pair", left: `${qty} x ${formatRupiah(price)}`, right: formatRupiah(sub) });
+    }
+
+    rows.push({ type: "dash" });
+    rows.push({ type: "pair", left: "Subtotal", right: formatRupiah(order.subtotal || order.total) });
+    if (Number(order.diskon) > 0) {
+      rows.push({ type: "pair", left: "Diskon", right: `-${formatRupiah(order.diskon)}` });
+    }
+    rows.push({ type: "grand", left: "TOTAL", right: formatRupiah(order.total) });
+
+    if (Number(order.bayar_tunai) > 0) {
+      rows.push({ type: "pair", left: "Diterima", right: formatRupiah(order.bayar_tunai) });
+      rows.push({ type: "pair", left: "Kembali", right: formatRupiah(order.kembalian || 0) });
+    }
+
+    if (order.catatan) {
+      rows.push({ type: "dash" });
+      rows.push({ type: "wrap", text: `Catatan: ${order.catatan}` });
+    }
+
+    rows.push({ type: "dash" });
+    rows.push({ type: "center", text: "Terima kasih!", size: 20 });
+    rows.push({ type: "centerBold", text: "asix-studio-official.vercel.app", size: 19 });
+
+    const W = 640;
+    const padX = 42;
+    const padY = 44;
+    const lineH = 34;
+
+    // Hitung tinggi dinamis (termasuk text wrap)
+    const measureCanvas = document.createElement("canvas");
+    const mCtx = measureCanvas.getContext("2d");
+    const wrapLines = (text, maxWidth, font) => {
+      mCtx.font = font;
+      const words = String(text || "").split(/\s+/);
+      const out = [];
+      let cur = "";
+      for (const w of words) {
+        const test = cur ? `${cur} ${w}` : w;
+        if (mCtx.measureText(test).width > maxWidth && cur) {
+          out.push(cur);
+          cur = w;
+        } else {
+          cur = test;
+        }
+      }
+      if (cur) out.push(cur);
+      return out.length ? out : [""];
+    };
+
+    const expanded = [];
+    for (const r of rows) {
+      if (r.type === "itemName") {
+        const wls = wrapLines(r.text, W - padX * 2, '700 21px "Courier New", monospace');
+        wls.forEach((l) => expanded.push({ type: "leftBold", text: l }));
+      } else if (r.type === "wrap") {
+        const wls = wrapLines(r.text, W - padX * 2, '400 20px "Courier New", monospace');
+        wls.forEach((l) => expanded.push({ type: "left", text: l }));
+      } else {
+        expanded.push(r);
+      }
+    }
+
+    const totalH = padY * 2 + expanded.reduce((acc, r) => acc + (r.type === "dash" ? 24 : r.type === "grand" ? 42 : lineH), 0);
+
+    const canvas = document.createElement("canvas");
+    canvas.width = W;
+    canvas.height = totalH;
+    const ctx = canvas.getContext("2d");
+
+    // Kertas putih bersih dengan bingkai tipis rapi
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, W, totalH);
+    ctx.strokeStyle = "#e2e8f0";
+    ctx.lineWidth = 4;
+    ctx.strokeRect(2, 2, W - 4, totalH - 4);
+
+    let y = padY + 22;
+    ctx.fillStyle = "#0f172a";
+
+    for (const r of expanded) {
+      if (r.type === "centerBold") {
+        ctx.font = `700 ${r.size || 24}px "Courier New", monospace`;
+        ctx.textAlign = "center";
+        ctx.fillText(r.text, W / 2, y);
+        y += lineH;
+      } else if (r.type === "center") {
+        ctx.font = `400 ${r.size || 20}px "Courier New", monospace`;
+        ctx.textAlign = "center";
+        ctx.fillText(r.text, W / 2, y);
+        y += lineH;
+      } else if (r.type === "dash") {
+        ctx.save();
+        ctx.strokeStyle = "#334155";
+        ctx.lineWidth = 2;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath();
+        ctx.moveTo(padX, y - 10);
+        ctx.lineTo(W - padX, y - 10);
+        ctx.stroke();
+        ctx.restore();
+        y += 24;
+      } else if (r.type === "pair") {
+        ctx.font = '400 20px "Courier New", monospace';
+        ctx.textAlign = "left";
+        ctx.fillText(r.left, padX, y);
+        ctx.font = `${r.boldRight ? "700" : "400"} 20px "Courier New", monospace`;
+        ctx.textAlign = "right";
+        ctx.fillText(r.right, W - padX, y);
+        y += lineH;
+      } else if (r.type === "grand") {
+        ctx.font = '700 25px "Courier New", monospace';
+        ctx.textAlign = "left";
+        ctx.fillText(r.left, padX, y + 4);
+        ctx.textAlign = "right";
+        ctx.fillText(r.right, W - padX, y + 4);
+        y += 42;
+      } else if (r.type === "leftBold") {
+        ctx.font = '700 21px "Courier New", monospace';
+        ctx.textAlign = "left";
+        ctx.fillText(r.text, padX, y);
+        y += lineH;
+      } else if (r.type === "left") {
+        ctx.font = '400 20px "Courier New", monospace';
+        ctx.textAlign = "left";
+        ctx.fillText(r.text, padX, y);
+        y += lineH;
+      }
+    }
+
+    const dataUrl = canvas.toDataURL("image/png");
+    const a = document.createElement("a");
+    a.href = dataUrl;
+    a.download = `Struk-58mm-${code}.png`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    showToast(`Gambar struk ${code}.png diunduh! Siap kirim ke WA.`, "success");
+  } catch (err) {
+    showToast(`Gagal membuat PNG struk: ${err.message}`, "error");
+  }
+}
+
+// =============================================================================
+// CETAK / SIMPAN INVOICE A4 BERSIH (BLOB URL — STABIL KLIK BERKALI-KALI)
 // =============================================================================
 
 export function printOrderInvoiceA4(order) {
@@ -938,13 +1236,15 @@ export function printOrderInvoiceA4(order) {
     .tot-row { display: flex; justify-content: space-between; padding: 6px 0; }
     .tot-grand { border-top: 2px solid #0f172a; margin-top: 6px; padding-top: 10px; font-size: 17px; font-weight: 800; }
     .inv-foot { margin-top: 28px; padding-top: 14px; border-top: 1px dashed #cbd5e1; font-size: 12.5px; color: #475569; display: flex; justify-content: space-between; }
-    .no-print { margin-bottom: 16px; text-align: right; }
+    .no-print { margin-bottom: 16px; text-align: right; display: flex; justify-content: flex-end; gap: 8px; }
+    .no-print button { padding: 10px 18px; border: none; border-radius: 8px; background: #0f172a; color: #fff; font-weight: 700; cursor: pointer; }
     @media print { .no-print { display: none; } body { padding: 0; } .inv-wrap { border: none; } }
   </style>
 </head>
 <body>
   <div class="no-print">
-    <button onclick="window.print()" style="padding:10px 18px;border:none;border-radius:8px;background:#0f172a;color:#fff;font-weight:700;cursor:pointer;">🖨️ Cetak / Simpan PDF</button>
+    <button type="button" id="btnPrintNow">🖨️ Cetak / Simpan PDF</button>
+    <button type="button" id="btnCloseWin" style="background:#e2e8f0;color:#0f172a;">Tutup</button>
   </div>
   <div class="inv-wrap">
     <div class="inv-head">
@@ -1005,21 +1305,23 @@ export function printOrderInvoiceA4(order) {
       <span>asix-studio-official.vercel.app</span>
     </div>
   </div>
+  <script>
+    document.getElementById("btnPrintNow").addEventListener("click", function () {
+      window.focus();
+      window.print();
+    });
+    document.getElementById("btnCloseWin").addEventListener("click", function () {
+      window.close();
+    });
+  <\/script>
 </body>
 </html>`;
 
-  const w = window.open("", "_blank", "width=840,height=900");
-  if (!w) {
-    showToast("Pop-up diblokir browser. Izinkan pop-up untuk mencetak invoice.", "error");
-    return;
-  }
-  w.document.open();
-  w.document.write(html);
-  w.document.close();
+  openPrintableBlobWindow(html, "width=860,height=900");
 }
 
 // =============================================================================
-// CETAK STRUK THERMAL 58MM (KASIR POS & VERIFIKASI PESANAN — TAHAP 5)
+// CETAK STRUK THERMAL 58MM (BLOB URL — STABIL DIKLIK BERKALI-KALI)
 // =============================================================================
 
 export function printOrderReceipt58mm(order) {
@@ -1057,11 +1359,11 @@ export function printOrderReceipt58mm(order) {
       flex-direction: column;
       align-items: center;
     }
-    .no-print { margin-bottom: 14px; }
+    .no-print { margin-bottom: 14px; display: flex; gap: 8px; }
     .no-print button {
-      padding: 9px 16px; border: none; border-radius: 8px;
+      padding: 9px 15px; border: none; border-radius: 8px;
       background: #0f172a; color: #fff; font-weight: 700; cursor: pointer;
-      font-family: system-ui, sans-serif;
+      font-family: system-ui, sans-serif; font-size: 13px;
     }
     .receipt {
       width: 54mm;
@@ -1087,7 +1389,8 @@ export function printOrderReceipt58mm(order) {
 </head>
 <body>
   <div class="no-print">
-    <button onclick="window.print()">🖨️ Cetak Struk 58mm</button>
+    <button type="button" id="btnPrintThermalNow">🖨️ Cetak Struk 58mm</button>
+    <button type="button" id="btnCloseThermalWin" style="background:#cbd5e1;color:#0f172a;">Tutup</button>
   </div>
   <div class="receipt">
     <div class="center bold" style="font-size:13px;">${escapeHtml(settings.brand_name)}</div>
@@ -1116,15 +1419,17 @@ export function printOrderReceipt58mm(order) {
     <div class="center">Terima kasih!</div>
     <div class="center" style="font-size:10px;">asix-studio-official.vercel.app</div>
   </div>
+  <script>
+    document.getElementById("btnPrintThermalNow").addEventListener("click", function () {
+      window.focus();
+      window.print();
+    });
+    document.getElementById("btnCloseThermalWin").addEventListener("click", function () {
+      window.close();
+    });
+  <\/script>
 </body>
 </html>`;
 
-  const w = window.open("", "_blank", "width=380,height=640");
-  if (!w) {
-    showToast("Pop-up diblokir browser. Izinkan pop-up untuk mencetak struk.", "error");
-    return;
-  }
-  w.document.open();
-  w.document.write(html);
-  w.document.close();
+  openPrintableBlobWindow(html, "width=400,height=660");
 }

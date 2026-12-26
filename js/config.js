@@ -8,7 +8,7 @@ export const APP_CONFIG = {
   domain: "https://asix-studio-official.vercel.app",
   whatsappDisplay: "0851-1314-8357",
   whatsappNumber: "6285113148357",
-  version: "1.0.0-stage1"
+  version: "2.0.0-v6"
 };
 
 export const FIREBASE_CONFIG = {
@@ -84,5 +84,7 @@ export const DEFAULT_SITE_SETTINGS = {
     "Butuh bantuan atau konsultasi kelas? Chat WhatsApp resmi 0851-1314-8357"
   ],
   qris_url: "",
-  bank_info: ""
+  bank_info: "",
+  show_traffic_home: false,
+  traffic_offset: 0
 };

@@ -10,6 +10,7 @@ import {
   logoutGoogle
 } from "./firebase.js";
 import { getSiteSettings } from "./theme.js";
+import { trackEvent, trackSessionVisit } from "./analytics.js";
 import { escapeHtml, showToast, openModal, closeModal, buildWaLink } from "./utils.js";
 
 const authState = {
@@ -81,6 +82,8 @@ export async function triggerGoogleLogin() {
     authState.user = user;
     authState.member = member;
     authState.ready = true;
+    trackEvent({ type: "login", targetId: "google_auth", targetLabel: "Login Google", member });
+    trackSessionVisit(member);
     showToast(`Selamat datang kembali, ${member.nama || "Member Asix"}!`, "success");
     notifyAuthListeners();
     return member;

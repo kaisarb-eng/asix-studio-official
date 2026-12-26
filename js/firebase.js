@@ -16,9 +16,13 @@ import {
   doc,
   getDoc,
   getDocs,
+  addDoc,
+  addDoc,
   setDoc,
   updateDoc,
+  increment,
   deleteDoc,
+  increment,
   query,
   where,
   serverTimestamp
@@ -789,14 +793,81 @@ export async function deleteOrderDoc(orderId) {
   await deleteDoc(doc(db, "orders", orderId));
 }
 
+
+// =============================================================================
+// V6 — ANALYTICS, LOG AKTIVITAS & COUNTER TRAFIK (HEMAT KUOTA & FAIL-SAFE)
+// =============================================================================
+
+export async function logAnalyticsEvent(payload) {
+  try {
+    await addDoc(collection(db, "analytics_events"), {
+      ...payload,
+      created_at: serverTimestamp()
+    });
+  } catch (err) {
+    // Fail-safe: jangan pernah ganggu pengalaman user bila Rules belum diupdate
+    console.debug("Analytics event skipped:", err.code || err.message);
+  }
+}
+
+export async function incrementTrafficSummary(isMember = false) {
+  try {
+    const ref = doc(db, "analytics_summary", "global");
+    await setDoc(
+      ref,
+      {
+        total_visits: increment(1),
+        ...(isMember ? { member_visits: increment(1) } : { public_visits: increment(1) }),
+        updated_at: serverTimestamp()
+      },
+      { merge: true }
+    );
+  } catch (err) {
+    console.debug("Traffic summary skipped:", err.code || err.message);
+  }
+}
+
+export async function fetchTrafficSummary() {
+  try {
+    const snap = await getDoc(doc(db, "analytics_summary", "global"));
+    if (!snap.exists()) return { total_visits: 0, public_visits: 0, member_visits: 0 };
+    const d = snap.data();
+    return {
+      total_visits: Number(d.total_visits) || 0,
+      public_visits: Number(d.public_visits) || 0,
+      member_visits: Number(d.member_visits) || 0
+    };
+  } catch (err) {
+    return { total_visits: 0, public_visits: 0, member_visits: 0 };
+  }
+}
+
+export async function fetchAnalyticsEventsAdmin() {
+  const snap = await getDocs(collection(db, "analytics_events"));
+  return snap.docs
+    .map((d) => {
+      const data = d.data();
+      return {
+        id: d.id,
+        ...data,
+        created_ms: typeof data.created_at?.toMillis === "function" ? data.created_at.toMillis() : 0
+      };
+    })
+    .sort((a, b) => (b.created_ms || 0) - (a.created_ms || 0));
+}
+
 export {
   collection,
   doc,
   getDoc,
   getDocs,
+  addDoc,
+  addDoc,
   setDoc,
   updateDoc,
+  increment,
   deleteDoc,
+  increment,
   query,
   where,
   serverTimestamp,

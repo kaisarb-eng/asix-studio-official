@@ -18,7 +18,8 @@ import {
   swapSortOrder
 } from "./firebase.js";
 import { uploadImageToStorage } from "./storage.js";
-import { printOrderInvoiceA4, printOrderReceipt58mm } from "./store.js";
+import { printOrderInvoiceA4, printOrderReceipt58mm, buildThermalWaText, downloadOrderReceiptPng } from "./store.js";
+import { getLocalDateIso } from "./analytics.js";
 import {
   escapeHtml,
   formatRupiah,
@@ -52,6 +53,10 @@ const storeAdminState = {
   orderSearch: "",
   orderStatusFilter: "semua",
   orderSourceFilter: "semua",
+  // State Laporan Penjualan
+  reportPreset: "30d",
+  reportFrom: (() => { const d = new Date(); d.setDate(d.getDate() - 29); return getLocalDateIso(d); })(),
+  reportTo: getLocalDateIso(),
   // State Kasir POS
   posCatalogTab: "products", // products | moduls
   posSearch: "",
@@ -67,7 +72,7 @@ const storeAdminState = {
 };
 
 export function setStoreAdminSubTab(tabKey) {
-  if (["products", "orders", "pos"].includes(tabKey)) {
+  if (["products", "orders", "pos", "report"].includes(tabKey)) {
     storeAdminState.subTab = tabKey;
   }
 }
@@ -97,6 +102,9 @@ export async function renderStoreAdminTab(panelEl) {
       <button type="button" class="admin-subtab-btn ${storeAdminState.subTab === "pos" ? "active" : ""}" data-st-tab="pos">
         🧾 Kasir / POS Manual
       </button>
+      <button type="button" class="admin-subtab-btn ${storeAdminState.subTab === "report" ? "active" : ""}" data-st-tab="report">
+        📊 Laporan Penjualan
+      </button>
     </div>
     <div id="storeAdminSubBody"></div>
   `;
@@ -113,6 +121,8 @@ export async function renderStoreAdminTab(panelEl) {
     renderProductsCrudSubTab(subBody, panelEl);
   } else if (storeAdminState.subTab === "orders") {
     renderOrdersSubTab(subBody, panelEl);
+  } else if (storeAdminState.subTab === "report") {
+    renderSalesReportSubTab(subBody, panelEl);
   } else {
     renderPosCashierSubTab(subBody, panelEl);
   }
@@ -746,10 +756,25 @@ function openAdminOrderDetailModal(order, parentPanelEl) {
       </div>
 
       <div class="modal-action-stack">
-        ${waBuyerHref ? `<a href="${escapeHtml(waBuyerHref)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary modal-btn-full">💬 Kirim Konfirmasi Lunas + Link Lacak ke WA ↗</a>` : ""}
+        ${
+          waBuyerHref
+            ? `
+              <a href="${escapeHtml(buildWaLink(order.pembeli_wa, buildThermalWaText(order, true)))}" target="_blank" rel="noopener noreferrer" class="btn btn-primary modal-btn-full">
+                💬 Kirim Struk Format Thermal ke WA ↗
+              </a>
+              <a href="${escapeHtml(waBuyerHref)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-sm modal-btn-full">
+                📩 Kirim Pesan Konfirmasi Lunas Biasa ↗
+              </a>
+            `
+            : ""
+        }
         <div class="modal-action-pair">
-          <button type="button" class="btn btn-secondary btn-sm" id="btnOrdModal58">🧾 Struk 58mm</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnOrdModal58">🖨️ Cetak 58mm</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnOrdModalPng">🖼️ Struk PNG</button>
+        </div>
+        <div class="modal-action-pair">
           <button type="button" class="btn btn-secondary btn-sm" id="btnOrdModalA4">📄 Invoice A4</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnOrdModalCopyThermal">📋 Salin Teks Struk</button>
         </div>
       </div>
     `,
@@ -758,7 +783,16 @@ function openAdminOrderDetailModal(order, parentPanelEl) {
 
   document.getElementById("btnCloseOrdModal")?.addEventListener("click", closeModal);
   document.getElementById("btnOrdModal58")?.addEventListener("click", () => printOrderReceipt58mm(order));
+  document.getElementById("btnOrdModalPng")?.addEventListener("click", () => downloadOrderReceiptPng(order));
   document.getElementById("btnOrdModalA4")?.addEventListener("click", () => printOrderInvoiceA4(order));
+  document.getElementById("btnOrdModalCopyThermal")?.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(buildThermalWaText(order, true));
+      showToast("Struk format thermal berhasil disalin! Siap paste di WA.", "success");
+    } catch {
+      showToast("Gagal menyalin otomatis.", "info");
+    }
+  });
 
   document.getElementById("btnApplyOrderStatus")?.addEventListener("click", async () => {
     const newSt = document.getElementById("selUpdateOrderStatus").value;
@@ -1182,8 +1216,8 @@ function paintPosCartPane(parentPanelEl) {
       storeAdminState.posCatatan = "";
 
       showToast(`Transaksi Kasir ${posCode} berhasil disimpan!`, "success");
-      openPosSuccessModal(orderRecord, parentPanelEl);
       await renderStoreAdminTab(parentPanelEl);
+      openPosSuccessModal(orderRecord, parentPanelEl);
     } catch (err) {
       showToast(`Gagal simpan POS: ${err.message}`, "error");
       btn.disabled = false;
@@ -1193,27 +1227,11 @@ function paintPosCartPane(parentPanelEl) {
 }
 
 function openPosSuccessModal(order, parentPanelEl) {
-  const settings = getSiteSettings();
   const code = order.order_id || order.id;
-  const itemLines = (order.items || [])
-    .map((i, idx) => `${idx + 1}. ${i.nama} (${i.qty}x) = ${formatRupiah(i.subtotal)}`)
-    .join("\n");
-  const waHref = order.pembeli_wa
-    ? buildWaLink(
-        order.pembeli_wa,
-        [
-          `STRUK TRANSAKSI ${settings.brand_name} OFFICIAL`,
-          `Kode: ${code}`,
-          `Pembeli: ${order.pembeli_nama}`,
-          "",
-          itemLines,
-          "",
-          `Total: ${formatRupiah(order.total)} (${String(order.metode_bayar).toUpperCase()} — LUNAS)`,
-          "",
-          "Terima kasih — Asix Selalu Itu Keren!"
-        ].join("\n")
-      )
-    : "";
+  const thermalWaText = buildThermalWaText(order, false);
+  const waThermalHref = order.pembeli_wa
+    ? buildWaLink(order.pembeli_wa, thermalWaText)
+    : `https://wa.me/?text=${encodeURIComponent(thermalWaText)}`;
 
   openModal({
     title: "✅ Transaksi Kasir POS Selesai!",
@@ -1228,17 +1246,282 @@ function openPosSuccessModal(order, parentPanelEl) {
         ${Number(order.kembalian) > 0 ? `<div class="checkout-summary-row"><span>Kembalian</span><strong>${formatRupiah(order.kembalian)}</strong></div>` : ""}
       </div>
       <div class="modal-action-stack">
+        <a href="${escapeHtml(waThermalHref)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary modal-btn-full">
+          💬 Kirim Struk Format Thermal ke WA ↗
+        </a>
         <div class="modal-action-pair">
-          <button type="button" class="btn btn-primary btn-sm" id="btnPosSuc58">🖨️ Struk 58mm</button>
-          <button type="button" class="btn btn-secondary btn-sm" id="btnPosSucA4">📄 Invoice A4</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnPosSuc58">🖨️ Cetak 58mm</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnPosSucPng">🖼️ Struk PNG</button>
         </div>
-        ${waHref ? `<a href="${escapeHtml(waHref)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary modal-btn-full">💬 Kirim Struk ke WA Pembeli ↗</a>` : ""}
+        <div class="modal-action-pair">
+          <button type="button" class="btn btn-secondary btn-sm" id="btnPosSucA4">📄 Invoice A4</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="btnPosSucCopy">📋 Salin Teks Struk</button>
+        </div>
       </div>
     `,
     footerHtml: `<button type="button" class="btn btn-ghost btn-sm" id="btnPosSucNew">🔄 Transaksi Baru</button>`
   });
 
   document.getElementById("btnPosSuc58")?.addEventListener("click", () => printOrderReceipt58mm(order));
+  document.getElementById("btnPosSucPng")?.addEventListener("click", () => downloadOrderReceiptPng(order));
   document.getElementById("btnPosSucA4")?.addEventListener("click", () => printOrderInvoiceA4(order));
+  document.getElementById("btnPosSucCopy")?.addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(thermalWaText);
+      showToast("Teks struk thermal berhasil disalin! Tinggal tempel ke WA.", "success");
+    } catch {
+      showToast("Gagal menyalin otomatis.", "info");
+    }
+  });
   document.getElementById("btnPosSucNew")?.addEventListener("click", closeModal);
+}
+
+// =============================================================================
+// SUB-TAB 4: LAPORAN PENJUALAN LENGKAP (ONLINE + POS + GRAFIK + TOP PRODUK)
+// =============================================================================
+
+function shiftSalesDateIso(daysDelta) {
+  const d = new Date();
+  d.setDate(d.getDate() + daysDelta);
+  return getLocalDateIso(d);
+}
+
+function buildSalesDateList(fromIso, toIso) {
+  const res = [];
+  const start = new Date(`${fromIso}T00:00:00`);
+  const end = new Date(`${toIso}T00:00:00`);
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || start > end) {
+    return [getLocalDateIso()];
+  }
+  const cur = new Date(start);
+  let guard = 0;
+  while (cur <= end && guard < 90) {
+    res.push(getLocalDateIso(cur));
+    cur.setDate(cur.getDate() + 1);
+    guard += 1;
+  }
+  return res;
+}
+
+function renderSalesReportSubTab(subBody, parentPanelEl) {
+  const from = storeAdminState.reportFrom;
+  const to = storeAdminState.reportTo;
+  const preset = storeAdminState.reportPreset;
+
+  const ordersInRange = storeAdminState.orders.filter((o) => {
+    if (preset === "all") return true;
+    const d = String(o.tanggal || "");
+    return d >= from && d <= to;
+  });
+
+  const lunas = ordersInRange.filter((o) => o.status === "selesai");
+  const totalOmzet = lunas.reduce((s, o) => s + (Number(o.total) || 0), 0);
+  const totalDiskon = lunas.reduce((s, o) => s + (Number(o.diskon) || 0), 0);
+  const aov = lunas.length > 0 ? Math.round(totalOmzet / lunas.length) : 0;
+
+  const omzetOnline = lunas
+    .filter((o) => o.sumber !== "pos")
+    .reduce((s, o) => s + (Number(o.total) || 0), 0);
+  const omzetPos = lunas
+    .filter((o) => o.sumber === "pos")
+    .reduce((s, o) => s + (Number(o.total) || 0), 0);
+
+  // Metode bayar breakdown
+  const methodTotals = { qris: { omzet: 0, count: 0 }, transfer: { omzet: 0, count: 0 }, tunai: { omzet: 0, count: 0 } };
+  for (const o of lunas) {
+    const m = String(o.metode_bayar || "qris").toLowerCase();
+    if (!methodTotals[m]) methodTotals[m] = { omzet: 0, count: 0 };
+    methodTotals[m].omzet += Number(o.total) || 0;
+    methodTotals[m].count += 1;
+  }
+
+  // Top produk terjual
+  const prodStats = new Map();
+  for (const o of lunas) {
+    for (const it of (o.items || [])) {
+      const key = it.nama || it.product_id || "Item";
+      const prev = prodStats.get(key) || { nama: key, qty: 0, omzet: 0 };
+      prev.qty += Number(it.qty) || 1;
+      prev.omzet += Number(it.subtotal) || (Number(it.harga) || 0) * (Number(it.qty) || 1);
+      prodStats.set(key, prev);
+    }
+  }
+  const topProducts = [...prodStats.values()].sort((a, b) => b.omzet - a.omzet).slice(0, 8);
+  const maxProdOmzet = Math.max(1, ...topProducts.map((p) => p.omzet));
+
+  // Daily chart dates
+  const chartFrom = preset === "all" ? shiftSalesDateIso(-29) : from;
+  const chartTo = preset === "all" ? getLocalDateIso() : to;
+  const dates = buildSalesDateList(chartFrom, chartTo);
+  const dailyOnline = new Map(dates.map((d) => [d, 0]));
+  const dailyPos = new Map(dates.map((d) => [d, 0]));
+
+  for (const o of lunas) {
+    const d = o.tanggal;
+    if (!dailyOnline.has(d)) continue;
+    if (o.sumber === "pos") dailyPos.set(d, (dailyPos.get(d) || 0) + (Number(o.total) || 0));
+    else dailyOnline.set(d, (dailyOnline.get(d) || 0) + (Number(o.total) || 0));
+  }
+  const maxDailyRev = Math.max(1, ...dates.map((d) => (dailyOnline.get(d) || 0) + (dailyPos.get(d) || 0)));
+  const labelStep = dates.length > 16 ? Math.ceil(dates.length / 8) : dates.length > 10 ? 2 : 1;
+
+  subBody.innerHTML = `
+    <div class="admin-header-row">
+      <div>
+        <h2>📊 Laporan Penjualan Asix Store &amp; POS</h2>
+        <p class="admin-sub" style="margin-bottom:0;">Analisis omzet lunas gabungan Online Store + Kasir POS, breakdown metode bayar, dan produk terlaris.</p>
+      </div>
+      <button type="button" class="btn btn-primary btn-sm" id="btnExportPeriodSalesCsv">📥 Export CSV Periode Ini</button>
+    </div>
+
+    <!-- Filter Periode Penjualan -->
+    <div class="analytics-filter-bar">
+      <div class="filter-chips">
+        <button type="button" class="filter-chip ${preset === "today" ? "active" : ""}" data-rep-preset="today">Hari Ini</button>
+        <button type="button" class="filter-chip ${preset === "7d" ? "active" : ""}" data-rep-preset="7d">7 Hari</button>
+        <button type="button" class="filter-chip ${preset === "30d" ? "active" : ""}" data-rep-preset="30d">30 Hari</button>
+        <button type="button" class="filter-chip ${preset === "month" ? "active" : ""}" data-rep-preset="month">Bulan Ini</button>
+        <button type="button" class="filter-chip ${preset === "all" ? "active" : ""}" data-rep-preset="all">Semua</button>
+      </div>
+      <form id="formSalesDateRange" class="date-range-form">
+        <label>Dari: <input id="inpSalesFrom" type="date" value="${escapeHtml(from)}" required /></label>
+        <label>Sampai: <input id="inpSalesTo" type="date" value="${escapeHtml(to)}" required /></label>
+        <button type="submit" class="btn btn-primary btn-xs">Terapkan</button>
+      </form>
+    </div>
+
+    <!-- 4 KPI Penjualan -->
+    <div class="kpi-accent-grid">
+      <div class="kpi-card kpi-green">
+        <small>OMZET LUNAS</small>
+        <strong style="font-size:21px;">${formatRupiah(totalOmzet)}</strong>
+        <span>Diskon diberikan: ${formatRupiah(totalDiskon)}</span>
+      </div>
+      <div class="kpi-card kpi-blue">
+        <small>TRANSAKSI LUNAS</small>
+        <strong>${lunas.length}</strong>
+        <span>Dari total ${ordersInRange.length} pesanan masuk</span>
+      </div>
+      <div class="kpi-card kpi-orange">
+        <small>ONLINE vs KASIR POS</small>
+        <strong style="font-size:17px;">${formatRupiah(omzetOnline)}</strong>
+        <span>Kasir POS: ${formatRupiah(omzetPos)}</span>
+      </div>
+      <div class="kpi-card kpi-purple">
+        <small>RATA-RATA TRANSAKSI</small>
+        <strong style="font-size:20px;">${formatRupiah(aov)}</strong>
+        <span>Average Order Value (AOV)</span>
+      </div>
+    </div>
+
+    <!-- Grafik Omzet Harian -->
+    <div class="chart-card" style="margin-bottom:18px;">
+      <div class="chart-card-head">
+        <div>
+          <h3>Grafik Omzet Lunas Harian (Online vs Kasir POS)</h3>
+          <small>Puncak harian: ${formatRupiah(maxDailyRev === 1 && totalOmzet === 0 ? 0 : maxDailyRev)}</small>
+        </div>
+        <div class="chart-legend">
+          <span><i class="leg-dot leg-pub"></i> Online Store</span>
+          <span><i class="leg-dot leg-mbr"></i> Kasir POS</span>
+        </div>
+      </div>
+      <div class="bar-chart-stage">
+        ${dates
+          .map((d, idx) => {
+            const vOn = dailyOnline.get(d) || 0;
+            const vPos = dailyPos.get(d) || 0;
+            const hOn = totalOmzet > 0 ? Math.round((vOn / maxDailyRev) * 100) : 0;
+            const hPos = totalOmzet > 0 ? Math.round((vPos / maxDailyRev) * 100) : 0;
+            const showLbl = idx % labelStep === 0 || idx === dates.length - 1;
+            return `
+              <div class="bar-col" title="${d}: Online ${formatRupiah(vOn)} | POS ${formatRupiah(vPos)}">
+                <div class="bar-stack-track">
+                  <div class="bar-seg bar-seg-mbr" style="height:${hPos}%;"></div>
+                  <div class="bar-seg bar-seg-pub" style="height:${hOn}%;"></div>
+                </div>
+                <span class="bar-lbl">${showLbl ? d.slice(5) : ""}</span>
+              </div>
+            `;
+          })
+          .join("")}
+      </div>
+    </div>
+
+    <!-- Breakdown Metode Bayar & Produk Terlaris -->
+    <div class="charts-grid-2">
+      <div class="ranking-card">
+        <h3>💳 Breakdown Metode Pembayaran</h3>
+        ${Object.entries(methodTotals)
+          .map(([mKey, info]) => {
+            const pct = totalOmzet > 0 ? Math.round((info.omzet / totalOmzet) * 100) : 0;
+            const labels = { qris: "📱 QRIS", transfer: "🏦 Transfer Bank", tunai: "💵 Tunai / Cash" };
+            return `
+              <div class="rank-bar-item">
+                <div class="rank-bar-meta">
+                  <span>${labels[mKey] || mKey.toUpperCase()} (${info.count}x)</span>
+                  <strong>${formatRupiah(info.omzet)} (${pct}%)</strong>
+                </div>
+                <div class="progress-bar-track">
+                  <div class="progress-bar-fill" style="width:${pct}%;"></div>
+                </div>
+              </div>
+            `;
+          })
+          .join("")}
+      </div>
+
+      <div class="ranking-card">
+        <h3>🏆 Produk &amp; Modul Terlaris</h3>
+        ${
+          topProducts.length === 0
+            ? `<p class="ranking-empty">Belum ada transaksi lunas pada periode ini.</p>`
+            : topProducts
+                .map((p) => `
+                  <div class="rank-bar-item">
+                    <div class="rank-bar-meta">
+                      <span>${escapeHtml(p.nama)} (${p.qty} terjual)</span>
+                      <strong>${formatRupiah(p.omzet)}</strong>
+                    </div>
+                    <div class="progress-bar-track">
+                      <div class="progress-bar-fill" style="width:${Math.round((p.omzet / maxProdOmzet) * 100)}%;"></div>
+                    </div>
+                  </div>
+                `)
+                .join("")
+        }
+      </div>
+    </div>
+  `;
+
+  document.getElementById("btnExportPeriodSalesCsv")?.addEventListener("click", () => {
+    exportOrdersCsv(ordersInRange);
+  });
+
+  subBody.querySelectorAll("[data-rep-preset]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const p = btn.dataset.repPreset;
+      storeAdminState.reportPreset = p;
+      storeAdminState.reportTo = getLocalDateIso();
+      if (p === "today") storeAdminState.reportFrom = storeAdminState.reportTo;
+      else if (p === "7d") storeAdminState.reportFrom = shiftSalesDateIso(-6);
+      else if (p === "30d") storeAdminState.reportFrom = shiftSalesDateIso(-29);
+      else if (p === "month") storeAdminState.reportFrom = `${storeAdminState.reportTo.slice(0, 7)}-01`;
+      renderSalesReportSubTab(subBody, parentPanelEl);
+    });
+  });
+
+  document.getElementById("formSalesDateRange")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const f = document.getElementById("inpSalesFrom").value;
+    const t = document.getElementById("inpSalesTo").value;
+    if (!f || !t || f > t) {
+      showToast("Rentang tanggal tidak valid.", "error");
+      return;
+    }
+    storeAdminState.reportPreset = "custom";
+    storeAdminState.reportFrom = f;
+    storeAdminState.reportTo = t;
+    renderSalesReportSubTab(subBody, parentPanelEl);
+  });
 }

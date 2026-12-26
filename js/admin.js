@@ -12,6 +12,7 @@ import {
   saveSiteSettings,
   fetchPublicCollection,
   fetchAllOrdersAdmin,
+  fetchTrafficSummary,
   fetchAllMembers,
   saveMemberDoc,
   deleteMemberDoc,
@@ -27,6 +28,7 @@ import {
 import { uploadImageToStorage } from "./storage.js";
 import { renderContentAndTestiAdminTab, renderCsvMigrationTab } from "./admin-content.js";
 import { renderStoreAdminTab, setStoreAdminSubTab } from "./admin-store.js";
+import { renderAnalyticsAdminTab } from "./admin-analytics.js";
 import {
   escapeHtml,
   showToast,
@@ -101,6 +103,7 @@ export async function renderAdminPage(mountEl) {
 
   const tabs = [
     { key: "dashboard", label: "📊 Dashboard" },
+    { key: "analytics", label: "📈 Log Aktivitas" },
     { key: "members", label: "👥 Kelola Member" },
     { key: "academy", label: "🎓 Asix Academy" },
     { key: "store", label: "🛒 Store & Kasir POS" },
@@ -154,6 +157,8 @@ async function renderActiveTabBody() {
   try {
     if (adminState.activeTab === "dashboard") {
       await renderDashboardTab(panelEl);
+    } else if (adminState.activeTab === "analytics") {
+      await renderAnalyticsAdminTab(panelEl);
     } else if (adminState.activeTab === "members") {
       await renderMembersTab(panelEl);
     } else if (adminState.activeTab === "academy") {
@@ -204,15 +209,18 @@ function renderUpcomingTab(panelEl, title, stageLabel, desc) {
 // =============================================================================
 
 async function renderDashboardTab(panelEl) {
-  const [members, moduls, materis, products, testimonials, faqs, orders] = await Promise.all([
+  const [members, moduls, materis, products, testimonials, faqs, orders, trafficSummary] = await Promise.all([
     fetchAllMembers(),
     fetchAllModuls(),
     fetchAllMateris(),
     fetchPublicCollection("products"),
     fetchPublicCollection("testimonials", "status", "terbit"),
     fetchPublicCollection("faqs"),
-    fetchAllOrdersAdmin()
+    fetchAllOrdersAdmin(),
+    fetchTrafficSummary()
   ]);
+  const siteSettings = getSiteSettings();
+  const displayVisits = (trafficSummary.total_visits || 0) + (Number(siteSettings.traffic_offset) || 0);
 
   adminState.members = members;
   adminState.moduls = moduls;
@@ -232,14 +240,15 @@ async function renderDashboardTab(panelEl) {
         <p class="admin-sub" style="margin-bottom:0;">Ringkasan real-time ekosistem ASIX STUDIO Official (Academy, Store, POS &amp; Konten).</p>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button type="button" class="btn btn-primary btn-sm" id="btnQuickOpenPos">🧾 Buka Kasir POS</button>
-        <button type="button" class="btn btn-secondary btn-sm" id="btnQuickAddMember">+ Member</button>
-        <button type="button" class="btn btn-secondary btn-sm" id="btnQuickAddModul">+ Modul</button>
+        <button type="button" class="btn btn-primary btn-sm" id="btnQuickOpenPos">🧾 Kasir POS</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="btnQuickOpenAnalytics">📈 Log Trafik</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="btnQuickOpenReport">📊 Laporan Jual</button>
         <a href="#/qr" class="btn btn-ghost btn-sm">📱 QR Code PNG</a>
       </div>
     </div>
 
     <div class="admin-stats-grid">
+      <div class="stat-box"><small>Total Kunjungan</small><strong>${displayVisits.toLocaleString("id-ID")}</strong></div>
       <div class="stat-box"><small>Omzet Lunas (Online+POS)</small><strong style="font-size:18px;">${formatRupiah(totalOmzet)}</strong></div>
       <div class="stat-box"><small>Pesanan Pending</small><strong>${pendingOrders}</strong></div>
       <div class="stat-box"><small>Member Aktif</small><strong>${activeMembers}</strong></div>
@@ -260,6 +269,17 @@ async function renderDashboardTab(panelEl) {
 
   document.getElementById("btnQuickOpenPos")?.addEventListener("click", () => {
     setStoreAdminSubTab("pos");
+    adminState.activeTab = "store";
+    renderAdminPage(currentMountEl);
+  });
+
+  document.getElementById("btnQuickOpenAnalytics")?.addEventListener("click", () => {
+    adminState.activeTab = "analytics";
+    renderAdminPage(currentMountEl);
+  });
+
+  document.getElementById("btnQuickOpenReport")?.addEventListener("click", () => {
+    setStoreAdminSubTab("report");
     adminState.activeTab = "store";
     renderAdminPage(currentMountEl);
   });
@@ -1419,6 +1439,22 @@ function renderSettingsTab(panelEl, settings) {
         </div>
       </div>
 
+      <div class="form-section">
+        <h3>7. Statistik Kunjungan di Halaman Depan (Opsional)</h3>
+        <label class="switch-row">
+          <input id="chkShowTrafficHome" type="checkbox" ${settings.show_traffic_home ? "checked" : ""} />
+          <span>Tampilkan Kartu Statistik Kunjungan &amp; Ekosistem di Halaman Home (Publik)</span>
+        </label>
+        <p class="field-hint" style="margin:-4px 0 12px;">
+          Default dalam kondisi <strong>Nonaktif (Sembunyi)</strong>. Aktifkan kapan saja setelah jumlah kunjungan ramai, sementara pencatatan trafik di menu <strong>📈 Log Aktivitas</strong> tetap berjalan otomatis di belakang layar.
+        </p>
+        <div class="field" style="margin-bottom:0;max-width:300px;">
+          <label for="inpTrafficOffset">Offset Angka Kunjungan Awal (Opsional)</label>
+          <input id="inpTrafficOffset" type="number" min="0" value="${Number(settings.traffic_offset) || 0}" />
+          <span class="field-hint">Isi 0 untuk murni data baru, atau isi angka riwayat dari web lama.</span>
+        </div>
+      </div>
+
       <div style="display:flex;gap:12px;flex-wrap:wrap;">
         <button id="btnSaveSettings" type="submit" class="btn btn-primary">💾 Simpan Pengaturan ke Firestore</button>
         <a href="#/" class="btn btn-secondary">👁️ Lihat Hasil di Home</a>
@@ -1563,7 +1599,9 @@ function bindSettingsForm(initialSettings) {
       },
       running_text: runningLines,
       qris_url: document.getElementById("inpQrisUrl")?.value.trim() || "",
-      bank_info: document.getElementById("inpBankInfo")?.value.trim() || ""
+      bank_info: document.getElementById("inpBankInfo")?.value.trim() || "",
+      show_traffic_home: Boolean(document.getElementById("chkShowTrafficHome")?.checked),
+      traffic_offset: Math.max(0, Number(document.getElementById("inpTrafficOffset")?.value) || 0)
     };
 
     try {

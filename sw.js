@@ -1,5 +1,5 @@
 // ASIX STUDIO Official — Service Worker ringan (Network-First)
-const CACHE_NAME = "asix-studio-v5-final";
+const CACHE_NAME = "asix-studio-v6";
 
 self.addEventListener("install", () => {
   self.skipWaiting();

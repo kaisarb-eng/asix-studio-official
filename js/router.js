@@ -4,7 +4,8 @@
 
 import { fetchSiteSettings } from "./firebase.js";
 import { applySiteTheme, initColorMode, toggleColorMode } from "./theme.js";
-import { initAuthObserver, subscribeAuth, isSuperAdmin, triggerGoogleLogin } from "./auth.js";
+import { initAuthObserver, subscribeAuth, getAuthState, isSuperAdmin, triggerGoogleLogin } from "./auth.js";
+import { trackSessionVisit } from "./analytics.js";
 import { renderHomePage, cleanupHomeView } from "./home.js";
 import { renderAcademyPage } from "./academy.js";
 import { renderStorePage } from "./store.js";
@@ -141,6 +142,7 @@ async function bootstrapApp() {
   ]);
 
   applySiteTheme(settings);
+  trackSessionVisit(getAuthState().member);
 
   await handleRouteChange();
   window.addEventListener("hashchange", handleRouteChange);

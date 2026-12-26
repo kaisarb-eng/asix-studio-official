@@ -5,6 +5,7 @@
 
 import { isActiveMember, isSuperAdmin, getAuthState, triggerGoogleLogin } from "./auth.js";
 import { getSiteSettings } from "./theme.js";
+import { trackEvent } from "./analytics.js";
 import {
   fetchContentsForUser,
   fetchPublicCollection,
@@ -273,6 +274,7 @@ async function renderVisualHubPage(mountEl, panelKey, itemIdParam = "") {
 }
 
 function openContentReaderModal(item, cfg) {
+  trackEvent({ type: "content_view", targetId: item.id, targetLabel: `${item.panel}: ${item.judul}`, member: getAuthState().member });
   const coverSrc = normalizeImageUrl(item.cover_url);
   const isMemberOnly = item.akses === "member_only";
   const bodyContent = item.isi || item.ringkasan || "Belum ada detail teks.";

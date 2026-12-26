@@ -7,6 +7,7 @@
 
 import { getAuthState, isActiveMember, isSuperAdmin, triggerGoogleLogin } from "./auth.js";
 import { getSiteSettings } from "./theme.js";
+import { trackEvent } from "./analytics.js";
 import {
   fetchPublicCollection,
   fetchUserProgressForModul,
@@ -323,6 +324,7 @@ async function renderCatalogView(mountEl, moduls) {
 // =============================================================================
 
 async function renderClassroomView(mountEl, modul) {
+  trackEvent({ type: "modul_view", targetId: modul.id, targetLabel: modul.nama_modul, member: getAuthState().member });
   const isOwner = hasAccessToModul(modul.id);
   const member = getAuthState().member;
   const email = (member?.email || "").toLowerCase();
@@ -584,6 +586,9 @@ async function renderClassroomView(mountEl, modul) {
       `;
 
       document.getElementById("btnLockedLogin")?.addEventListener("click", triggerGoogleLogin);
+      playerPaneEl.querySelectorAll(".locked-cta-buttons a").forEach((a) => {
+        a.addEventListener("click", () => trackEvent({ type: "buy_click", targetId: modul.id, targetLabel: modul.nama_modul, member: getAuthState().member }));
+      });
       document.getElementById("btnJumpToPreview")?.addEventListener("click", () => {
         selectedIdx = firstPreviewIdx;
         paintTopAndSidebar();

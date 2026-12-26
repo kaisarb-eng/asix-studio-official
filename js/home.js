@@ -6,10 +6,11 @@
 
 import { getSiteSettings } from "./theme.js";
 import { isActiveMember, isSuperAdmin, getAuthState } from "./auth.js";
-import { fetchPublicCollection, fetchContentsForUser } from "./firebase.js";
+import { fetchPublicCollection, fetchContentsForUser, fetchTrafficSummary } from "./firebase.js";
 import { escapeHtml, formatRupiah, extractYouTubeId, normalizeImageUrl, formatRichTextHtml, showToast } from "./utils.js";
 import { openTestimonialModal } from "./content.js";
 import { addToCart } from "./cart.js";
+import { trackEvent } from "./analytics.js";
 
 let showcaseTimer = null;
 let ytPlayerInstance = null;
@@ -777,6 +778,35 @@ function renderFaqBlock(faqs) {
   `;
 }
 
+function renderPublicTrafficStrip(settings, trafficSummary, counts) {
+  if (!settings.show_traffic_home) return "";
+  const totalVisits = (Number(trafficSummary?.total_visits) || 0) + (Number(settings.traffic_offset) || 0);
+  return `
+    <section class="home-section" style="padding-top:10px;padding-bottom:12px;">
+      <div class="container">
+        <div class="home-traffic-strip">
+          <div class="home-traffic-item">
+            <strong>${totalVisits.toLocaleString("id-ID")}+</strong>
+            <span>Total Kunjungan</span>
+          </div>
+          <div class="home-traffic-item">
+            <strong>${counts.moduls || 0}</strong>
+            <span>Modul Asix Academy</span>
+          </div>
+          <div class="home-traffic-item">
+            <strong>${counts.products || 0}</strong>
+            <span>Produk Digital Store</span>
+          </div>
+          <div class="home-traffic-item">
+            <strong>${counts.contents || 0}+</strong>
+            <span>Library, Today &amp; Tools</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  `;
+}
+
 export function cleanupHomeView() {
   if (showcaseTimer) {
     clearInterval(showcaseTimer);
@@ -793,12 +823,13 @@ export async function renderHomePage(mountEl) {
   const settings = getSiteSettings();
 
   // Muat data publik secara paralel (bebas error permission & composite index)
-  const [modulsRaw, productsRaw, contentsRaw, testiRaw, faqsRaw] = await Promise.all([
+  const [modulsRaw, productsRaw, contentsRaw, testiRaw, faqsRaw, trafficSummary] = await Promise.all([
     fetchPublicCollection("moduls"),
     fetchPublicCollection("products"),
     fetchContentsForUser(isActiveMember()),
     fetchPublicCollection("testimonials", "status", "terbit"),
-    fetchPublicCollection("faqs")
+    fetchPublicCollection("faqs"),
+    settings.show_traffic_home ? fetchTrafficSummary() : Promise.resolve(null)
   ]);
 
   const moduls = modulsRaw
@@ -818,6 +849,7 @@ export async function renderHomePage(mountEl) {
 
   mountEl.innerHTML = `
     ${renderHeroSection(settings, { moduls: moduls.length, products: products.length })}
+    ${renderPublicTrafficStrip(settings, trafficSummary, { moduls: moduls.length, products: products.length, contents: contentsRaw.length })}
     ${renderPromoVideoSection(settings)}
     ${renderModulsBlock(moduls)}
     ${renderStoreBlock(products)}
@@ -862,7 +894,10 @@ export async function renderHomePage(mountEl) {
   document.querySelectorAll("[data-home-add-cart]").forEach((btn) => {
     btn.addEventListener("click", () => {
       const prod = products.find((p) => p.id === btn.dataset.homeAddCart);
-      if (prod) addToCart(prod, 1);
+      if (prod) {
+        addToCart(prod, 1);
+        trackEvent({ type: "buy_click", targetId: prod.id, targetLabel: prod.nama, member: getAuthState().member });
+      }
     });
   });
 }

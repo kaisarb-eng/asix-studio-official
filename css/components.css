@@ -2610,3 +2610,45 @@ html[data-color-mode="light"] .qr-url-preview-box code {
     grid-template-columns: 1fr;
   }
 }
+
+/* Optional Public Traffic Strip on Home (Hidden by Default) */
+.home-traffic-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  padding: 18px 22px;
+  border-radius: var(--radius-xl);
+  background: var(--surface-card);
+  border: 1px solid var(--border-glass);
+  backdrop-filter: blur(16px);
+  box-shadow: var(--shadow-card);
+}
+
+.home-traffic-item {
+  text-align: center;
+  padding: 6px 8px;
+}
+
+.home-traffic-item strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: clamp(22px, 2.8vw, 30px);
+  color: var(--accent);
+  line-height: 1.15;
+}
+
+html[data-color-mode="light"] .home-traffic-item strong {
+  color: var(--primary);
+}
+
+.home-traffic-item span {
+  font-size: 12.5px;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+@media (max-width: 720px) {
+  .home-traffic-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
