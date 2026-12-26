@@ -11,6 +11,7 @@ import { renderStorePage } from "./store.js";
 import { syncCartBadge, openCartDrawer } from "./cart.js";
 import { renderContentPanel } from "./content.js";
 import { renderAdminPage } from "./admin.js";
+import { renderQrPage, renderFooterMiniQr } from "./qr.js";
 import { showToast } from "./utils.js";
 
 function parseRoute() {
@@ -29,7 +30,7 @@ function updateActiveNavIndicators(route) {
 
   const moreBtn = document.getElementById("btnMobileMore");
   if (moreBtn) {
-    moreBtn.classList.toggle("active", ["today", "tools", "faq", "admin"].includes(route));
+    moreBtn.classList.toggle("active", ["today", "tools", "faq", "qr", "admin"].includes(route));
   }
 }
 
@@ -80,6 +81,9 @@ async function handleRouteChange() {
     case "faq":
       await renderContentPanel(mainEl, route, param);
       break;
+    case "qr":
+      await renderQrPage(mainEl);
+      break;
     case "admin":
       await renderAdminPage(mainEl);
       break;
@@ -128,6 +132,7 @@ async function bootstrapApp() {
   initColorMode();
   applySiteTheme();
   syncCartBadge();
+  renderFooterMiniQr();
   bindGlobalChromeEvents();
 
   const [settings] = await Promise.all([

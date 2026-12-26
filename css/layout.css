@@ -784,3 +784,62 @@ html[data-color-mode="light"] .bottom-nav-item.active {
     display: none;
   }
 }
+
+/* Compact Scannable QR Code Card inside Footer Column 3 */
+.footer-qr-card {
+  margin-top: 14px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: rgba(var(--primary-rgb), 0.1);
+  border: 1px solid rgba(var(--primary-rgb), 0.34);
+  transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease;
+}
+
+.footer-qr-card:hover {
+  transform: translateY(-2px);
+  background: rgba(var(--primary-rgb), 0.17);
+  border-color: rgba(var(--primary-rgb), 0.55);
+}
+
+.footer-qr-canvas {
+  width: 68px;
+  height: 68px;
+  border-radius: 10px;
+  background: #ffffff;
+  padding: 4px;
+  flex-shrink: 0;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28);
+}
+
+.footer-qr-meta {
+  min-width: 0;
+}
+
+.footer-qr-meta small {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+}
+
+.footer-qr-meta strong {
+  display: block;
+  font-size: 14.5px;
+  color: var(--text-main);
+  margin: 1px 0;
+}
+
+.footer-qr-meta span {
+  display: block;
+  font-size: 12px;
+  color: var(--text-soft);
+}
+
+html[data-color-mode="light"] .footer-qr-meta small {
+  color: var(--primary);
+}

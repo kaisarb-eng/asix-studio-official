@@ -655,13 +655,13 @@ function openOrderSuccessModal(order) {
         <div class="checkout-summary-row"><span>Total</span><strong style="color:var(--accent);">${formatRupiah(order.total)}</strong></div>
       </div>
 
-      <div style="display:flex;flex-direction:column;gap:10px;margin-top:14px;">
-        <a href="${escapeHtml(waHref)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary" style="width:100%;">
-          💬 Konfirmasi ke WhatsApp Admin (${escapeHtml(settings.wa_number)}) ↗
+      <div class="modal-action-stack">
+        <a href="${escapeHtml(waHref)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary modal-btn-full">
+          💬 Konfirmasi via WA (${escapeHtml(settings.wa_number)}) ↗
         </a>
-        <div style="display:flex;gap:10px;flex-wrap:wrap;">
-          <button type="button" class="btn btn-secondary btn-sm" id="btnSuccessPrintInv" style="flex:1;">🧾 Cetak / Simpan Invoice A4</button>
-          <button type="button" class="btn btn-secondary btn-sm" id="btnSuccessTrackNow" style="flex:1;">🔍 Lacak Pesanan Ini</button>
+        <div class="modal-action-pair">
+          <button type="button" class="btn btn-secondary btn-sm" id="btnSuccessPrintInv">🧾 Invoice A4</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnSuccessTrackNow">🔍 Lacak Pesanan</button>
         </div>
       </div>
     `,
@@ -1011,6 +1011,117 @@ export function printOrderInvoiceA4(order) {
   const w = window.open("", "_blank", "width=840,height=900");
   if (!w) {
     showToast("Pop-up diblokir browser. Izinkan pop-up untuk mencetak invoice.", "error");
+    return;
+  }
+  w.document.open();
+  w.document.write(html);
+  w.document.close();
+}
+
+// =============================================================================
+// CETAK STRUK THERMAL 58MM (KASIR POS & VERIFIKASI PESANAN — TAHAP 5)
+// =============================================================================
+
+export function printOrderReceipt58mm(order) {
+  const settings = getSiteSettings();
+  const code = order.order_id || order.id || "POS";
+  const stMeta = ORDER_STATUS_META[order.status] || { label: order.status || "Lunas" };
+  const tanggal = formatDateIndo(order.tanggal || new Date().toISOString().slice(0, 10));
+
+  const itemsHtml = (order.items || [])
+    .map((item) => `
+      <div class="r-item">
+        <div class="r-item-name">${escapeHtml(item.nama)}</div>
+        <div class="r-row">
+          <span>${Number(item.qty) || 1} x ${formatRupiah(item.harga)}</span>
+          <span>${formatRupiah(item.subtotal || item.harga * item.qty)}</span>
+        </div>
+      </div>
+    `)
+    .join("");
+
+  const html = `<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <title>Struk 58mm ${escapeHtml(code)}</title>
+  <style>
+    @page { size: 58mm auto; margin: 2mm; }
+    body {
+      font-family: "Courier New", Courier, monospace;
+      color: #000;
+      background: #f1f5f9;
+      margin: 0;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .no-print { margin-bottom: 14px; }
+    .no-print button {
+      padding: 9px 16px; border: none; border-radius: 8px;
+      background: #0f172a; color: #fff; font-weight: 700; cursor: pointer;
+      font-family: system-ui, sans-serif;
+    }
+    .receipt {
+      width: 54mm;
+      background: #fff;
+      padding: 10px 8px;
+      font-size: 11px;
+      line-height: 1.4;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.12);
+    }
+    .center { text-align: center; }
+    .bold { font-weight: 700; }
+    .line { border-top: 1px dashed #000; margin: 6px 0; }
+    .r-row { display: flex; justify-content: space-between; gap: 6px; }
+    .r-item { margin-bottom: 5px; }
+    .r-item-name { font-weight: 700; word-break: break-word; }
+    .grand { font-size: 13px; font-weight: 700; }
+    @media print {
+      body { background: #fff; padding: 0; }
+      .no-print { display: none; }
+      .receipt { width: 54mm; box-shadow: none; padding: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="no-print">
+    <button onclick="window.print()">🖨️ Cetak Struk 58mm</button>
+  </div>
+  <div class="receipt">
+    <div class="center bold" style="font-size:13px;">${escapeHtml(settings.brand_name)}</div>
+    <div class="center">Asix Selalu Itu Keren</div>
+    <div class="center">WA: ${escapeHtml(settings.wa_number)}</div>
+    <div class="line"></div>
+    <div class="r-row"><span>Kode</span><span class="bold">${escapeHtml(code)}</span></div>
+    <div class="r-row"><span>Tgl</span><span>${escapeHtml(tanggal)}</span></div>
+    <div class="r-row"><span>Pembeli</span><span>${escapeHtml((order.pembeli_nama || "Pelanggan").slice(0, 18))}</span></div>
+    <div class="r-row"><span>Bayar</span><span>${escapeHtml(String(order.metode_bayar || "TUNAI").toUpperCase())}</span></div>
+    <div class="r-row"><span>Status</span><span>${escapeHtml(stMeta.label.replace(/^[^a-zA-Z0-9]+\s*/, ""))}</span></div>
+    <div class="line"></div>
+    ${itemsHtml}
+    <div class="line"></div>
+    <div class="r-row"><span>Subtotal</span><span>${formatRupiah(order.subtotal || order.total)}</span></div>
+    ${Number(order.diskon) > 0 ? `<div class="r-row"><span>Diskon</span><span>-${formatRupiah(order.diskon)}</span></div>` : ""}
+    <div class="r-row grand"><span>TOTAL</span><span>${formatRupiah(order.total)}</span></div>
+    ${
+      Number(order.bayar_tunai) > 0
+        ? `<div class="r-row"><span>Diterima</span><span>${formatRupiah(order.bayar_tunai)}</span></div>
+           <div class="r-row"><span>Kembali</span><span>${formatRupiah(order.kembalian || 0)}</span></div>`
+        : ""
+    }
+    ${order.catatan ? `<div class="line"></div><div>Catatan: ${escapeHtml(order.catatan)}</div>` : ""}
+    <div class="line"></div>
+    <div class="center">Terima kasih!</div>
+    <div class="center" style="font-size:10px;">asix-studio-official.vercel.app</div>
+  </div>
+</body>
+</html>`;
+
+  const w = window.open("", "_blank", "width=380,height=640");
+  if (!w) {
+    showToast("Pop-up diblokir browser. Izinkan pop-up untuk mencetak struk.", "error");
     return;
   }
   w.document.open();

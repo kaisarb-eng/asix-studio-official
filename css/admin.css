@@ -793,3 +793,137 @@ html[data-color-mode="light"] .modul-check-item {
 html[data-color-mode="light"] .admin-nav-btn:hover {
   background: rgba(15, 23, 42, 0.06);
 }
+
+/* =============================================================================
+   TAHAP 5 — KASIR / POS MANUAL LAYOUT
+   ============================================================================= */
+
+.pos-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: 18px;
+  align-items: start;
+}
+
+.pos-catalog-pane,
+.pos-cart-pane {
+  padding: 18px;
+  border-radius: var(--radius-lg);
+  background: var(--surface-panel-inner);
+  border: 1px solid var(--border-glass);
+}
+
+.pos-pane-head {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.pos-quick-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(175px, 1fr));
+  gap: 10px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.pos-item-tile {
+  text-align: left;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid var(--border-glass);
+  background: var(--surface-card);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+}
+
+.pos-item-tile:hover {
+  transform: translateY(-2px);
+  border-color: rgba(var(--primary-rgb), 0.55);
+  background: rgba(var(--primary-rgb), 0.1);
+}
+
+.pos-item-tile strong {
+  font-size: 13.5px;
+  line-height: 1.3;
+  color: var(--text-main);
+}
+
+.pos-tile-price {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--accent);
+}
+
+html[data-color-mode="light"] .pos-tile-price {
+  color: var(--primary);
+}
+
+.pos-custom-form {
+  display: grid;
+  grid-template-columns: 1.3fr 0.9fr auto;
+  gap: 8px;
+}
+
+.pos-custom-form input {
+  width: 100%;
+  padding: 9px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-input);
+  color: var(--text-main);
+  font-size: 13.5px;
+}
+
+.pos-cart-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--border-glass);
+}
+
+.pos-cart-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 220px;
+  overflow-y: auto;
+  margin-bottom: 14px;
+}
+
+.pos-cart-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 10px;
+  border-radius: 10px;
+  background: var(--surface-card);
+  border: 1px solid var(--border-glass);
+}
+
+.pos-total-summary {
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surface-card);
+  border: 1px solid var(--border-strong);
+  margin-bottom: 14px;
+}
+
+@media (max-width: 960px) {
+  .pos-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .pos-custom-form {
+    grid-template-columns: 1fr;
+  }
+}

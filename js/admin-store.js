@@ -1,43 +1,89 @@
 // =============================================================================
-// ASIX STUDIO OFFICIAL — Modul Super Admin Store (Tahap 4: CRUD Produk Digital
-// Aktif Penuh; Sub-tab Verifikasi Pesanan Online & Kasir POS Manual -> Tahap 5)
+// ASIX STUDIO OFFICIAL — Modul Super Admin Store & Kasir POS (Tahap 5 FINAL)
+// 1. Kelola Produk Digital (CRUD + Cover Cloudinary + Mode Internal/Eksternal)
+// 2. Pesanan Online & Laporan Omzet (Verifikasi 1-Klik, Bukti Cloudinary, CSV)
+// 3. Kasir / POS Manual (Produk Store + Modul + Item Custom, Diskon, Struk 58mm)
 // =============================================================================
 
+import { getSiteSettings } from "./theme.js";
 import {
   fetchAllProducts,
   saveProductDoc,
   deleteProductDoc,
   fetchAllModuls,
+  fetchAllOrdersAdmin,
+  createStoreOrder,
+  updateOrderStatusAdmin,
+  deleteOrderDoc,
   swapSortOrder
 } from "./firebase.js";
 import { uploadImageToStorage } from "./storage.js";
+import { printOrderInvoiceA4, printOrderReceipt58mm } from "./store.js";
 import {
   escapeHtml,
   formatRupiah,
   formatBytes,
+  formatDateIndo,
   normalizeImageUrl,
   generateNextCode,
+  generateOrderCode,
+  buildWaLink,
   showToast,
   openModal,
   closeModal
 } from "./utils.js";
 
+const ORDER_STATUS_META = {
+  menunggu_verifikasi: { label: "⏳ Menunggu Verifikasi", cls: "pill-pending" },
+  diproses: { label: "⚙️ Diproses", cls: "pill-preview" },
+  selesai: { label: "✅ Lunas / Selesai", cls: "pill-aktif" },
+  dibatalkan: { label: "❌ Dibatalkan", cls: "pill-nonaktif" }
+};
+
 const storeAdminState = {
   subTab: "products", // products | orders | pos
   products: [],
   moduls: [],
+  orders: [],
+  // Filters Produk
   search: "",
-  statusFilter: "semua"
+  statusFilter: "semua",
+  // Filters Pesanan
+  orderSearch: "",
+  orderStatusFilter: "semua",
+  orderSourceFilter: "semua",
+  // State Kasir POS
+  posCatalogTab: "products", // products | moduls
+  posSearch: "",
+  posCart: [],
+  posCustomerNama: "Pelanggan Walk-In",
+  posCustomerWa: "",
+  posCustomerEmail: "",
+  posDiscountType: "rp", // rp | pct
+  posDiscountVal: 0,
+  posPayMethod: "tunai", // tunai | qris | transfer
+  posCashReceived: 0,
+  posCatatan: ""
 };
 
+export function setStoreAdminSubTab(tabKey) {
+  if (["products", "orders", "pos"].includes(tabKey)) {
+    storeAdminState.subTab = tabKey;
+  }
+}
+
 export async function renderStoreAdminTab(panelEl) {
-  const [products, moduls] = await Promise.all([
+  const [products, moduls, orders] = await Promise.all([
     fetchAllProducts(),
-    fetchAllModuls()
+    fetchAllModuls(),
+    fetchAllOrdersAdmin()
   ]);
 
   storeAdminState.products = products;
   storeAdminState.moduls = moduls;
+  storeAdminState.orders = orders;
+
+  const pendingOrdersCount = orders.filter((o) => o.status === "menunggu_verifikasi").length;
 
   panelEl.innerHTML = `
     <div class="admin-subtabs" id="storeAdminSubtabs">
@@ -45,10 +91,11 @@ export async function renderStoreAdminTab(panelEl) {
         📦 Kelola Produk (${products.length})
       </button>
       <button type="button" class="admin-subtab-btn ${storeAdminState.subTab === "orders" ? "active" : ""}" data-st-tab="orders">
-        📋 Pesanan Online (Tahap 5)
+        📋 Pesanan &amp; Omzet (${orders.length})
+        ${pendingOrdersCount > 0 ? `<span class="pending-dot-count">${pendingOrdersCount}</span>` : ""}
       </button>
       <button type="button" class="admin-subtab-btn ${storeAdminState.subTab === "pos" ? "active" : ""}" data-st-tab="pos">
-        🧾 Kasir / POS Manual (Tahap 5)
+        🧾 Kasir / POS Manual
       </button>
     </div>
     <div id="storeAdminSubBody"></div>
@@ -65,26 +112,22 @@ export async function renderStoreAdminTab(panelEl) {
   if (storeAdminState.subTab === "products") {
     renderProductsCrudSubTab(subBody, panelEl);
   } else if (storeAdminState.subTab === "orders") {
-    subBody.innerHTML = `
-      <span class="eyebrow-pill">🚀 Aktif Penuh di Tahap 5 (Penutup)</span>
-      <h2 style="margin-top:12px;">Verifikasi Pesanan Online Asix Store</h2>
-      <p class="admin-sub">Di Tahap 5, semua pesanan dari checkout publik akan tampil di sini lengkap dengan preview bukti transfer, tombol 1-klik <strong>Verifikasi Lunas</strong> (membuka link akses digital &amp; bisa sekaligus aktivasi modul member), serta cetak Invoice A4 / Struk 58mm.</p>
-    `;
+    renderOrdersSubTab(subBody, panelEl);
   } else {
-    subBody.innerHTML = `
-      <span class="eyebrow-pill">🚀 Aktif Penuh di Tahap 5 (Penutup)</span>
-      <h2 style="margin-top:12px;">Kasir / POS Manual ASIX STUDIO</h2>
-      <p class="admin-sub">Di Tahap 5, Admin dapat mencatat penjualan langsung (via WA/DM/Offline), memberi diskon nominal/persen, mencetak Struk Thermal 58mm maupun Invoice A4, dan melihat laporan omzet gabungan Online + POS.</p>
-    `;
+    renderPosCashierSubTab(subBody, panelEl);
   }
 }
+
+// =============================================================================
+// SUB-TAB 1: KELOLA PRODUK DIGITAL
+// =============================================================================
 
 function renderProductsCrudSubTab(subBody, parentPanelEl) {
   subBody.innerHTML = `
     <div class="admin-header-row">
       <div>
         <h2>Kelola Produk Digital Asix Store</h2>
-        <p class="admin-sub" style="margin-bottom:0;">Tambahkan produk digital dengan mode <strong>Checkout Internal</strong> (QRIS/Transfer) atau <strong>Link Eksternal</strong> (Lynk.id, dll). Jangan lupa atur QRIS &amp; Rekening Bank di tab <strong>⚙️ Pengaturan &amp; Tema</strong>.</p>
+        <p class="admin-sub" style="margin-bottom:0;">Tambahkan produk digital dengan mode <strong>Checkout Internal</strong> (QRIS/Transfer) atau <strong>Link Eksternal</strong> (Lynk.id, dll).</p>
       </div>
       <button type="button" class="btn btn-primary btn-sm" id="btnAddStoreProd">+ Tambah Produk</button>
     </div>
@@ -411,4 +454,791 @@ function openProductModal(existing = null, parentPanelEl) {
       btn.textContent = "💾 Simpan Produk";
     }
   });
+}
+
+// =============================================================================
+// SUB-TAB 2: VERIFIKASI PESANAN ONLINE & LAPORAN OMZET GABUNGAN (TAHAP 5)
+// =============================================================================
+
+function renderOrdersSubTab(subBody, parentPanelEl) {
+  const orders = storeAdminState.orders;
+  const todayIso = new Date().toISOString().slice(0, 10);
+
+  const lunasOrders = orders.filter((o) => o.status === "selesai");
+  const totalOmzet = lunasOrders.reduce((s, o) => s + (Number(o.total) || 0), 0);
+  const todayOmzet = lunasOrders
+    .filter((o) => o.tanggal === todayIso)
+    .reduce((s, o) => s + (Number(o.total) || 0), 0);
+  const pendingCount = orders.filter((o) => o.status === "menunggu_verifikasi").length;
+  const posCount = orders.filter((o) => o.sumber === "pos").length;
+  const onlineCount = orders.length - posCount;
+
+  subBody.innerHTML = `
+    <div class="admin-header-row">
+      <div>
+        <h2>Pesanan Online &amp; Laporan Omzet</h2>
+        <p class="admin-sub" style="margin-bottom:0;">Verifikasi bukti bayar pesanan online, cetak Struk 58mm / Invoice A4, dan ekspor laporan transaksi gabungan.</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="btn btn-secondary btn-sm" id="btnExportOrdersCsv">📥 Export Laporan CSV</button>
+        <button type="button" class="btn btn-primary btn-sm" id="btnJumpToPos">+ Transaksi Kasir POS</button>
+      </div>
+    </div>
+
+    <div class="admin-stats-grid">
+      <div class="stat-box"><small>Total Omzet Lunas</small><strong style="font-size:19px;">${formatRupiah(totalOmzet)}</strong></div>
+      <div class="stat-box"><small>Omzet Hari Ini</small><strong style="font-size:19px;">${formatRupiah(todayOmzet)}</strong></div>
+      <div class="stat-box"><small>Menunggu Verifikasi</small><strong>${pendingCount}</strong></div>
+      <div class="stat-box"><small>Online / Kasir POS</small><strong>${onlineCount} / ${posCount}</strong></div>
+    </div>
+
+    <div class="admin-toolbar">
+      <input id="inpAdminOrderSearch" class="admin-search" type="search" placeholder="Cari kode ORD/POS, nama, email, atau WA..." value="${escapeHtml(storeAdminState.orderSearch)}" />
+      <select id="selAdminOrderStatus" class="admin-filter-select">
+        <option value="semua" ${storeAdminState.orderStatusFilter === "semua" ? "selected" : ""}>Semua Status</option>
+        <option value="menunggu_verifikasi" ${storeAdminState.orderStatusFilter === "menunggu_verifikasi" ? "selected" : ""}>⏳ Menunggu Verifikasi</option>
+        <option value="diproses" ${storeAdminState.orderStatusFilter === "diproses" ? "selected" : ""}>⚙️ Diproses</option>
+        <option value="selesai" ${storeAdminState.orderStatusFilter === "selesai" ? "selected" : ""}>✅ Lunas / Selesai</option>
+        <option value="dibatalkan" ${storeAdminState.orderStatusFilter === "dibatalkan" ? "selected" : ""}>❌ Dibatalkan</option>
+      </select>
+      <select id="selAdminOrderSource" class="admin-filter-select">
+        <option value="semua" ${storeAdminState.orderSourceFilter === "semua" ? "selected" : ""}>Semua Sumber</option>
+        <option value="online" ${storeAdminState.orderSourceFilter === "online" ? "selected" : ""}>🌐 Online Store</option>
+        <option value="pos" ${storeAdminState.orderSourceFilter === "pos" ? "selected" : ""}>🧾 Kasir POS</option>
+      </select>
+    </div>
+
+    <div id="adminOrdersList" class="admin-list"></div>
+  `;
+
+  document.getElementById("btnJumpToPos")?.addEventListener("click", () => {
+    storeAdminState.subTab = "pos";
+    renderStoreAdminTab(parentPanelEl);
+  });
+
+  document.getElementById("btnExportOrdersCsv")?.addEventListener("click", () => {
+    exportOrdersCsv(storeAdminState.orders);
+  });
+
+  document.getElementById("inpAdminOrderSearch")?.addEventListener("input", (e) => {
+    storeAdminState.orderSearch = e.target.value;
+    paintAdminOrdersList(parentPanelEl);
+  });
+  document.getElementById("selAdminOrderStatus")?.addEventListener("change", (e) => {
+    storeAdminState.orderStatusFilter = e.target.value;
+    paintAdminOrdersList(parentPanelEl);
+  });
+  document.getElementById("selAdminOrderSource")?.addEventListener("change", (e) => {
+    storeAdminState.orderSourceFilter = e.target.value;
+    paintAdminOrdersList(parentPanelEl);
+  });
+
+  paintAdminOrdersList(parentPanelEl);
+}
+
+function paintAdminOrdersList(parentPanelEl) {
+  const box = document.getElementById("adminOrdersList");
+  if (!box) return;
+
+  const q = storeAdminState.orderSearch.trim().toLowerCase();
+  const filtered = storeAdminState.orders.filter((o) => {
+    if (storeAdminState.orderStatusFilter !== "semua" && o.status !== storeAdminState.orderStatusFilter) return false;
+    if (storeAdminState.orderSourceFilter !== "semua") {
+      const src = o.sumber === "pos" ? "pos" : "online";
+      if (src !== storeAdminState.orderSourceFilter) return false;
+    }
+    if (!q) return true;
+    return `${o.id} ${o.order_id || ""} ${o.pembeli_nama || ""} ${o.pembeli_email || ""} ${o.pembeli_wa || ""}`.toLowerCase().includes(q);
+  });
+
+  if (filtered.length === 0) {
+    box.innerHTML = `
+      <div class="empty-state-box">
+        <strong>Belum ada pesanan yang cocok</strong>
+        <p>Pesanan dari checkout online Asix Store maupun transaksi Kasir POS Manual akan tampil otomatis di sini.</p>
+      </div>
+    `;
+    return;
+  }
+
+  box.innerHTML = filtered
+    .map((o) => {
+      const st = ORDER_STATUS_META[o.status] || { label: o.status, cls: "pill-locked" };
+      const isPos = o.sumber === "pos";
+      const itemsSummary = (o.items || []).map((i) => `${i.nama} (x${i.qty})`).join(", ");
+
+      return `
+        <article class="admin-item-card">
+          <div class="admin-item-info">
+            <div class="admin-item-title-row">
+              <span class="code-chip">${escapeHtml(o.order_id || o.id)}</span>
+              <span class="code-chip">${isPos ? "🧾 POS" : "🌐 Online"}</span>
+              <strong>${escapeHtml(o.pembeli_nama || "Pelanggan")}</strong>
+              <span class="pill-status ${st.cls}">${st.label}</span>
+              ${o.bukti_url ? `<span class="pill-status pill-preview">📎 Bukti Ada</span>` : ""}
+            </div>
+            <div class="admin-meta-row">
+              <span>💰 <strong>${formatRupiah(o.total)}</strong> (${escapeHtml(String(o.metode_bayar || "").toUpperCase())})</span>
+              <span>📅 ${escapeHtml(formatDateIndo(o.tanggal || ""))}</span>
+              ${o.pembeli_email ? `<span>📧 ${escapeHtml(o.pembeli_email)}</span>` : ""}
+              ${o.pembeli_wa ? `<span>📱 ${escapeHtml(o.pembeli_wa)}</span>` : ""}
+            </div>
+            ${itemsSummary ? `<div style="font-size:12.5px;color:var(--text-soft);margin-top:4px;">📦 ${escapeHtml(itemsSummary)}</div>` : ""}
+          </div>
+
+          <div class="admin-item-actions">
+            ${
+              o.status !== "selesai"
+                ? `<button type="button" class="btn btn-primary btn-xs" data-quick-lunas="${escapeHtml(o.id)}">✅ Lunas</button>`
+                : ""
+            }
+            <button type="button" class="btn btn-secondary btn-xs" data-detail-order="${escapeHtml(o.id)}">👁️ Detail</button>
+            <button type="button" class="btn btn-ghost btn-xs" data-print-58="${escapeHtml(o.id)}" title="Cetak Struk Thermal 58mm">🧾 58mm</button>
+            <button type="button" class="btn btn-ghost btn-xs" data-print-a4="${escapeHtml(o.id)}" title="Cetak Invoice A4">📄 A4</button>
+            <button type="button" class="btn btn-danger btn-xs" data-del-order="${escapeHtml(o.id)}">🗑️</button>
+          </div>
+        </article>
+      `;
+    })
+    .join("");
+
+  box.querySelectorAll("[data-quick-lunas]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const id = btn.dataset.quickLunas;
+      btn.disabled = true;
+      try {
+        await updateOrderStatusAdmin(id, "selesai");
+        showToast(`Pesanan ${id} diverifikasi LUNAS! Link produk otomatis terbuka di Lacak Pesanan.`, "success");
+        await renderStoreAdminTab(parentPanelEl);
+      } catch (err) {
+        showToast(`Gagal verifikasi: ${err.message}`, "error");
+        btn.disabled = false;
+      }
+    });
+  });
+
+  box.querySelectorAll("[data-detail-order]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = storeAdminState.orders.find((o) => o.id === btn.dataset.detailOrder);
+      if (target) openAdminOrderDetailModal(target, parentPanelEl);
+    });
+  });
+
+  box.querySelectorAll("[data-print-58]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = storeAdminState.orders.find((o) => o.id === btn.dataset.print58);
+      if (target) printOrderReceipt58mm(target);
+    });
+  });
+
+  box.querySelectorAll("[data-print-a4]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = storeAdminState.orders.find((o) => o.id === btn.dataset.printA4);
+      if (target) printOrderInvoiceA4(target);
+    });
+  });
+
+  box.querySelectorAll("[data-del-order]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = storeAdminState.orders.find((o) => o.id === btn.dataset.delOrder);
+      if (!target) return;
+      openModal({
+        title: `Hapus Pesanan ${target.id}?`,
+        bodyHtml: `<p style="margin:0;color:var(--text-soft);font-size:14px;">Hapus data pesanan <strong>${escapeHtml(target.id)}</strong> atas nama <strong>${escapeHtml(target.pembeli_nama)}</strong>?</p>`,
+        footerHtml: `
+          <button type="button" class="btn btn-ghost btn-sm" id="btnCancelDelOrd">Batal</button>
+          <button type="button" class="btn btn-danger btn-sm" id="btnConfirmDelOrd">🗑️ Ya, Hapus</button>
+        `
+      });
+      document.getElementById("btnCancelDelOrd")?.addEventListener("click", closeModal);
+      document.getElementById("btnConfirmDelOrd")?.addEventListener("click", async () => {
+        await deleteOrderDoc(target.id);
+        closeModal();
+        showToast("Pesanan berhasil dihapus.", "success");
+        await renderStoreAdminTab(parentPanelEl);
+      });
+    });
+  });
+}
+
+function openAdminOrderDetailModal(order, parentPanelEl) {
+  const settings = getSiteSettings();
+  const code = order.order_id || order.id;
+  const st = ORDER_STATUS_META[order.status] || { label: order.status, cls: "pill-locked" };
+  const proofUrl = normalizeImageUrl(order.bukti_url || "");
+  const trackUrl = `https://asix-studio-official.vercel.app/#/store/${encodeURIComponent(code)}`;
+
+  const waBuyerHref = order.pembeli_wa
+    ? buildWaLink(
+        order.pembeli_wa,
+        [
+          `Halo ${order.pembeli_nama || "Teman Asix"}, pesanan Anda di ${settings.brand_name} Official (${code}) telah kami verifikasi LUNAS!`,
+          "",
+          `Total: ${formatRupiah(order.total)}`,
+          `Cek status, invoice & akses produk Anda di sini:`,
+          trackUrl,
+          "",
+          "Terima kasih telah berbelanja — Asix Selalu Itu Keren!"
+        ].join("\n")
+      )
+    : "";
+
+  openModal({
+    title: `Detail Pesanan — ${code}`,
+    size: "lg",
+    bodyHtml: `
+      <div class="reader-meta-pills">
+        <span class="code-chip">${escapeHtml(code)}</span>
+        <span class="code-chip">${order.sumber === "pos" ? "🧾 Kasir POS" : "🌐 Online Store"}</span>
+        <span class="pill-status ${st.cls}">${st.label}</span>
+      </div>
+
+      <div class="checkout-summary-box">
+        <div class="checkout-summary-row"><span>Pembeli</span><strong>${escapeHtml(order.pembeli_nama || "-")}</strong></div>
+        <div class="checkout-summary-row"><span>Email</span><strong>${escapeHtml(order.pembeli_email || "-")}</strong></div>
+        <div class="checkout-summary-row"><span>WhatsApp</span><strong>${escapeHtml(order.pembeli_wa || "-")}</strong></div>
+        <div class="checkout-summary-row"><span>Tanggal</span><strong>${escapeHtml(formatDateIndo(order.tanggal || ""))}</strong></div>
+        <div class="checkout-summary-row"><span>Metode</span><strong>${escapeHtml(String(order.metode_bayar || "").toUpperCase())}</strong></div>
+        ${order.catatan ? `<div class="checkout-summary-row"><span>Catatan</span><strong>${escapeHtml(order.catatan)}</strong></div>` : ""}
+      </div>
+
+      <div class="checkout-summary-box">
+        <div class="checkout-summary-head"><strong>Rincian Item</strong><strong>Subtotal</strong></div>
+        ${(order.items || [])
+          .map((i) => `
+            <div class="checkout-summary-row">
+              <span>${escapeHtml(i.nama)} × ${i.qty}</span>
+              <strong>${formatRupiah(i.subtotal || i.harga * i.qty)}</strong>
+            </div>
+          `)
+          .join("")}
+        ${Number(order.diskon) > 0 ? `<div class="checkout-summary-row"><span>Diskon</span><span>− ${formatRupiah(order.diskon)}</span></div>` : ""}
+        <div class="checkout-summary-row" style="padding-top:8px;margin-top:6px;border-top:1px solid var(--border-glass);">
+          <strong>TOTAL</strong>
+          <strong style="color:var(--accent);font-size:16px;">${formatRupiah(order.total)}</strong>
+        </div>
+      </div>
+
+      ${
+        proofUrl
+          ? `
+            <div class="form-section" style="margin-bottom:14px;">
+              <h3 style="margin-bottom:10px;">📎 Bukti Pembayaran</h3>
+              <a href="${escapeHtml(proofUrl)}" target="_blank" rel="noopener noreferrer">
+                <img src="${escapeHtml(proofUrl)}" alt="Bukti Bayar" style="max-height:260px;border-radius:10px;border:1px solid var(--border-strong);margin:0 auto;" />
+              </a>
+            </div>
+          `
+          : ""
+      }
+
+      <div class="field" style="margin-bottom:12px;">
+        <label for="selUpdateOrderStatus">Ubah Status Pesanan</label>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <select id="selUpdateOrderStatus" style="flex:1;min-width:180px;">
+            <option value="menunggu_verifikasi" ${order.status === "menunggu_verifikasi" ? "selected" : ""}>⏳ Menunggu Verifikasi</option>
+            <option value="diproses" ${order.status === "diproses" ? "selected" : ""}>⚙️ Sedang Diproses</option>
+            <option value="selesai" ${order.status === "selesai" ? "selected" : ""}>✅ Lunas / Selesai</option>
+            <option value="dibatalkan" ${order.status === "dibatalkan" ? "selected" : ""}>❌ Dibatalkan</option>
+          </select>
+          <button type="button" class="btn btn-primary btn-sm" id="btnApplyOrderStatus">💾 Simpan Status</button>
+        </div>
+      </div>
+
+      <div class="modal-action-stack">
+        ${waBuyerHref ? `<a href="${escapeHtml(waBuyerHref)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary modal-btn-full">💬 Kirim Konfirmasi Lunas + Link Lacak ke WA ↗</a>` : ""}
+        <div class="modal-action-pair">
+          <button type="button" class="btn btn-secondary btn-sm" id="btnOrdModal58">🧾 Struk 58mm</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnOrdModalA4">📄 Invoice A4</button>
+        </div>
+      </div>
+    `,
+    footerHtml: `<button type="button" class="btn btn-ghost btn-sm" id="btnCloseOrdModal">Tutup</button>`
+  });
+
+  document.getElementById("btnCloseOrdModal")?.addEventListener("click", closeModal);
+  document.getElementById("btnOrdModal58")?.addEventListener("click", () => printOrderReceipt58mm(order));
+  document.getElementById("btnOrdModalA4")?.addEventListener("click", () => printOrderInvoiceA4(order));
+
+  document.getElementById("btnApplyOrderStatus")?.addEventListener("click", async () => {
+    const newSt = document.getElementById("selUpdateOrderStatus").value;
+    const btn = document.getElementById("btnApplyOrderStatus");
+    btn.disabled = true;
+    btn.textContent = "Menyimpan...";
+    try {
+      await updateOrderStatusAdmin(order.id, newSt);
+      closeModal();
+      showToast(`Status pesanan ${code} diperbarui menjadi "${newSt}".`, "success");
+      await renderStoreAdminTab(parentPanelEl);
+    } catch (err) {
+      showToast(`Gagal update status: ${err.message}`, "error");
+      btn.disabled = false;
+      btn.textContent = "💾 Simpan Status";
+    }
+  });
+}
+
+function exportOrdersCsv(orders = []) {
+  if (!orders.length) {
+    showToast("Belum ada data transaksi untuk diekspor.", "info");
+    return;
+  }
+  const csvEsc = (v) => `"${String(v ?? "").replaceAll('"', '""')}"`;
+  const headers = ["order_id", "tanggal", "sumber", "status", "pembeli_nama", "pembeli_email", "pembeli_wa", "metode_bayar", "items", "subtotal", "diskon", "total", "catatan"];
+  const lines = [headers.join(",")];
+  for (const o of orders) {
+    const itemStr = (o.items || []).map((i) => `${i.nama} x${i.qty}`).join(" | ");
+    lines.push([
+      o.order_id || o.id,
+      o.tanggal || "",
+      o.sumber || "online",
+      o.status || "",
+      o.pembeli_nama || "",
+      o.pembeli_email || "",
+      o.pembeli_wa || "",
+      o.metode_bayar || "",
+      itemStr,
+      Number(o.subtotal) || 0,
+      Number(o.diskon) || 0,
+      Number(o.total) || 0,
+      o.catatan || ""
+    ].map(csvEsc).join(","));
+  }
+
+  const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `Laporan-Transaksi-ASIX-STUDIO-${new Date().toISOString().slice(0, 10)}.csv`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+  showToast("Laporan CSV transaksi berhasil diunduh!", "success");
+}
+
+// =============================================================================
+// SUB-TAB 3: KASIR / POS MANUAL (TAHAP 5 FINAL)
+// =============================================================================
+
+function computePosTotals() {
+  const subtotal = storeAdminState.posCart.reduce(
+    (sum, item) => sum + (Number(item.harga) || 0) * (Number(item.qty) || 1),
+    0
+  );
+  const rawDisc = Math.max(0, Number(storeAdminState.posDiscountVal) || 0);
+  const diskon = storeAdminState.posDiscountType === "pct"
+    ? Math.round((subtotal * Math.min(100, rawDisc)) / 100)
+    : Math.min(subtotal, rawDisc);
+  const total = Math.max(0, subtotal - diskon);
+  const cash = Math.max(0, Number(storeAdminState.posCashReceived) || 0);
+  const kembalian = storeAdminState.posPayMethod === "tunai" && cash > 0 ? Math.max(0, cash - total) : 0;
+  return { subtotal, diskon, total, cash, kembalian };
+}
+
+function addPosItem(item) {
+  const found = storeAdminState.posCart.find((i) => i.product_id === item.product_id);
+  if (found) {
+    found.qty += 1;
+  } else {
+    storeAdminState.posCart.push({
+      product_id: item.product_id,
+      nama: item.nama,
+      harga: Number(item.harga) || 0,
+      akses_url: item.akses_url || "",
+      qty: 1
+    });
+  }
+}
+
+function renderPosCashierSubTab(subBody, parentPanelEl) {
+  subBody.innerHTML = `
+    <div class="admin-header-row">
+      <div>
+        <h2>🧾 Kasir / POS Manual</h2>
+        <p class="admin-sub" style="margin-bottom:0;">Catat penjualan langsung (WA / DM / Offline), hitung diskon &amp; kembalian otomatis, lalu cetak Struk Thermal 58mm atau Invoice A4.</p>
+      </div>
+    </div>
+
+    <div class="pos-layout">
+      <!-- KIRI: KATALOG CEPAT + ITEM CUSTOM -->
+      <div class="pos-catalog-pane">
+        <div class="pos-pane-head">
+          <div class="filter-chips" id="posSourceChips">
+            <button type="button" class="filter-chip ${storeAdminState.posCatalogTab === "products" ? "active" : ""}" data-pos-src="products">🛒 Produk Store (${storeAdminState.products.length})</button>
+            <button type="button" class="filter-chip ${storeAdminState.posCatalogTab === "moduls" ? "active" : ""}" data-pos-src="moduls">🎓 Modul Academy (${storeAdminState.moduls.length})</button>
+          </div>
+          <input id="inpPosSearch" class="admin-search" type="search" placeholder="Cari item cepat..." value="${escapeHtml(storeAdminState.posSearch)}" />
+        </div>
+
+        <div id="posQuickGrid" class="pos-quick-grid"></div>
+
+        <!-- Tambah Item Custom / Jasa Bebas -->
+        <div class="form-section" style="margin-top:14px;margin-bottom:0;">
+          <h3 style="margin-bottom:10px;">➕ Tambah Item Custom / Jasa</h3>
+          <form id="formPosCustomItem" class="pos-custom-form">
+            <input id="posCustomName" type="text" placeholder="Nama item / jasa custom" required />
+            <input id="posCustomPrice" type="number" min="0" step="1000" placeholder="Harga (Rp)" required />
+            <button type="submit" class="btn btn-secondary btn-sm">+ Tambah</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- KANAN: KERANJANG KASIR & PEMBAYARAN -->
+      <div class="pos-cart-pane" id="posCartPane"></div>
+    </div>
+  `;
+
+  document.querySelectorAll("#posSourceChips [data-pos-src]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      storeAdminState.posCatalogTab = btn.dataset.posSrc;
+      document.querySelectorAll("#posSourceChips [data-pos-src]").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      paintPosQuickGrid(parentPanelEl);
+    });
+  });
+
+  document.getElementById("inpPosSearch")?.addEventListener("input", (e) => {
+    storeAdminState.posSearch = e.target.value;
+    paintPosQuickGrid(parentPanelEl);
+  });
+
+  document.getElementById("formPosCustomItem")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const nama = document.getElementById("posCustomName").value.trim();
+    const harga = Number(document.getElementById("posCustomPrice").value) || 0;
+    if (!nama) return;
+    addPosItem({
+      product_id: `CST-${Date.now().toString(36).toUpperCase()}`,
+      nama,
+      harga,
+      akses_url: ""
+    });
+    document.getElementById("posCustomName").value = "";
+    document.getElementById("posCustomPrice").value = "";
+    paintPosCartPane(parentPanelEl);
+    showToast(`"${nama}" masuk ke keranjang kasir.`, "info", 1800);
+  });
+
+  paintPosQuickGrid(parentPanelEl);
+  paintPosCartPane(parentPanelEl);
+}
+
+function paintPosQuickGrid(parentPanelEl) {
+  const grid = document.getElementById("posQuickGrid");
+  if (!grid) return;
+
+  const q = storeAdminState.posSearch.trim().toLowerCase();
+  const isMod = storeAdminState.posCatalogTab === "moduls";
+
+  const sourceList = isMod
+    ? storeAdminState.moduls.map((m) => ({
+        product_id: m.id,
+        nama: m.nama_modul || m.id,
+        kategori: "Modul Academy",
+        harga: Number(m.harga_promo) > 0 ? Number(m.harga_promo) : Number(m.harga_normal) || 0,
+        akses_url: `https://asix-studio-official.vercel.app/#/academy/${m.id}`
+      }))
+    : storeAdminState.products.map((p) => ({
+        product_id: p.id,
+        nama: p.nama || p.id,
+        kategori: p.kategori || "Produk Digital",
+        harga: Number(p.harga_promo) > 0 ? Number(p.harga_promo) : Number(p.harga_normal) || 0,
+        akses_url: p.akses_url || ""
+      }));
+
+  const filtered = sourceList.filter((item) => {
+    if (!q) return true;
+    return `${item.product_id} ${item.nama} ${item.kategori}`.toLowerCase().includes(q);
+  });
+
+  if (filtered.length === 0) {
+    grid.innerHTML = `<div class="empty-state-box" style="grid-column:1 / -1;padding:20px;"><strong>Belum ada item di tab ini</strong><p>Tambahkan produk/modul atau gunakan form Item Custom di bawah.</p></div>`;
+    return;
+  }
+
+  grid.innerHTML = filtered
+    .map((item, idx) => `
+      <button type="button" class="pos-item-tile" data-pos-pick="${idx}">
+        <span class="code-chip">${escapeHtml(item.product_id)}</span>
+        <strong>${escapeHtml(item.nama)}</strong>
+        <span class="pos-tile-price">${formatRupiah(item.harga)}</span>
+      </button>
+    `)
+    .join("");
+
+  grid.querySelectorAll("[data-pos-pick]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const chosen = filtered[Number(btn.dataset.posPick)];
+      if (!chosen) return;
+      addPosItem(chosen);
+      paintPosCartPane(parentPanelEl);
+    });
+  });
+}
+
+function paintPosCartPane(parentPanelEl) {
+  const pane = document.getElementById("posCartPane");
+  if (!pane) return;
+
+  const { subtotal, diskon, total, cash, kembalian } = computePosTotals();
+  const isCash = storeAdminState.posPayMethod === "tunai";
+
+  pane.innerHTML = `
+    <div class="pos-cart-head">
+      <strong>🛒 Keranjang Kasir (${storeAdminState.posCart.reduce((s, i) => s + i.qty, 0)} item)</strong>
+      ${storeAdminState.posCart.length > 0 ? `<button type="button" class="cart-del-link" id="btnPosClearCart">Reset</button>` : ""}
+    </div>
+
+    <div class="pos-cart-list">
+      ${
+        storeAdminState.posCart.length === 0
+          ? `<div style="padding:18px;text-align:center;font-size:13px;color:var(--text-muted);">Klik item di kiri untuk menambahkan ke transaksi.</div>`
+          : storeAdminState.posCart
+              .map((item, idx) => `
+                <div class="pos-cart-row">
+                  <div style="min-width:0;flex:1;">
+                    <strong style="display:block;font-size:13.5px;">${escapeHtml(item.nama)}</strong>
+                    <small style="color:var(--text-muted);">${formatRupiah(item.harga)} × ${item.qty} = <strong style="color:var(--accent);">${formatRupiah(item.harga * item.qty)}</strong></small>
+                  </div>
+                  <div class="qty-stepper">
+                    <button type="button" data-pos-dec="${idx}">−</button>
+                    <span>${item.qty}</span>
+                    <button type="button" data-pos-inc="${idx}">+</button>
+                  </div>
+                </div>
+              `)
+              .join("")
+      }
+    </div>
+
+    <form id="formPosSubmit" class="pos-checkout-form">
+      <div class="field">
+        <label for="posCustNama">Nama Pembeli</label>
+        <input id="posCustNama" type="text" value="${escapeHtml(storeAdminState.posCustomerNama)}" required />
+      </div>
+      <div class="form-grid-2">
+        <div class="field">
+          <label for="posCustWa">No. WA (Opsional)</label>
+          <input id="posCustWa" type="text" placeholder="08..." value="${escapeHtml(storeAdminState.posCustomerWa)}" />
+        </div>
+        <div class="field">
+          <label for="posCustEmail">Email (Opsional)</label>
+          <input id="posCustEmail" type="email" placeholder="nama@gmail.com" value="${escapeHtml(storeAdminState.posCustomerEmail)}" />
+        </div>
+      </div>
+
+      <div class="form-grid-2">
+        <div class="field">
+          <label for="posDiscVal">Diskon</label>
+          <div style="display:flex;gap:6px;">
+            <select id="posDiscType" style="width:74px;flex-shrink:0;">
+              <option value="rp" ${storeAdminState.posDiscountType === "rp" ? "selected" : ""}>Rp</option>
+              <option value="pct" ${storeAdminState.posDiscountType === "pct" ? "selected" : ""}>%</option>
+            </select>
+            <input id="posDiscVal" type="number" min="0" value="${storeAdminState.posDiscountVal}" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="posPayMethod">Metode Bayar</label>
+          <select id="posPayMethod">
+            <option value="tunai" ${storeAdminState.posPayMethod === "tunai" ? "selected" : ""}>💵 Tunai / Cash</option>
+            <option value="qris" ${storeAdminState.posPayMethod === "qris" ? "selected" : ""}>📱 QRIS</option>
+            <option value="transfer" ${storeAdminState.posPayMethod === "transfer" ? "selected" : ""}>🏦 Transfer Bank</option>
+          </select>
+        </div>
+      </div>
+
+      ${
+        isCash
+          ? `
+            <div class="field">
+              <label for="posCashIn">Uang Diterima (Rp)</label>
+              <input id="posCashIn" type="number" min="0" step="1000" value="${storeAdminState.posCashReceived || ""}" placeholder="Nominal uang tunai..." />
+              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px;">
+                <button type="button" class="btn btn-ghost btn-xs" data-cash-preset="${total}">Uang Pas</button>
+                <button type="button" class="btn btn-ghost btn-xs" data-cash-preset="50000">50rb</button>
+                <button type="button" class="btn btn-ghost btn-xs" data-cash-preset="100000">100rb</button>
+              </div>
+            </div>
+          `
+          : ""
+      }
+
+      <div class="field">
+        <label for="posCatatan">Catatan (Opsional)</label>
+        <input id="posCatatan" type="text" value="${escapeHtml(storeAdminState.posCatatan)}" placeholder="Catatan kasir..." />
+      </div>
+
+      <div class="pos-total-summary">
+        <div class="checkout-summary-row"><span>Subtotal</span><span>${formatRupiah(subtotal)}</span></div>
+        ${diskon > 0 ? `<div class="checkout-summary-row"><span>Diskon</span><span>− ${formatRupiah(diskon)}</span></div>` : ""}
+        <div class="checkout-summary-row" style="font-size:16px;font-weight:800;color:var(--text-main);padding-top:6px;border-top:1px solid var(--border-glass);">
+          <span>TOTAL BAYAR</span>
+          <span style="color:var(--accent);">${formatRupiah(total)}</span>
+        </div>
+        ${isCash && cash > 0 ? `<div class="checkout-summary-row"><span>Kembalian</span><strong style="color:var(--success-ink);">${formatRupiah(kembalian)}</strong></div>` : ""}
+      </div>
+
+      <button type="submit" class="btn btn-primary" id="btnPosFinish" style="width:100%;" ${storeAdminState.posCart.length === 0 ? "disabled" : ""}>
+        💾 Simpan &amp; Selesaikan Transaksi
+      </button>
+    </form>
+  `;
+
+  document.getElementById("btnPosClearCart")?.addEventListener("click", () => {
+    storeAdminState.posCart = [];
+    storeAdminState.posDiscountVal = 0;
+    storeAdminState.posCashReceived = 0;
+    paintPosCartPane(parentPanelEl);
+  });
+
+  pane.querySelectorAll("[data-pos-inc]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      storeAdminState.posCart[Number(btn.dataset.posInc)].qty += 1;
+      paintPosCartPane(parentPanelEl);
+    });
+  });
+
+  pane.querySelectorAll("[data-pos-dec]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const idx = Number(btn.dataset.posDec);
+      storeAdminState.posCart[idx].qty -= 1;
+      if (storeAdminState.posCart[idx].qty <= 0) storeAdminState.posCart.splice(idx, 1);
+      paintPosCartPane(parentPanelEl);
+    });
+  });
+
+  document.getElementById("posCustNama")?.addEventListener("input", (e) => { storeAdminState.posCustomerNama = e.target.value; });
+  document.getElementById("posCustWa")?.addEventListener("input", (e) => { storeAdminState.posCustomerWa = e.target.value; });
+  document.getElementById("posCustEmail")?.addEventListener("input", (e) => { storeAdminState.posCustomerEmail = e.target.value; });
+  document.getElementById("posCatatan")?.addEventListener("input", (e) => { storeAdminState.posCatatan = e.target.value; });
+
+  document.getElementById("posDiscType")?.addEventListener("change", (e) => {
+    storeAdminState.posDiscountType = e.target.value;
+    paintPosCartPane(parentPanelEl);
+  });
+  document.getElementById("posDiscVal")?.addEventListener("change", (e) => {
+    storeAdminState.posDiscountVal = Number(e.target.value) || 0;
+    paintPosCartPane(parentPanelEl);
+  });
+  document.getElementById("posPayMethod")?.addEventListener("change", (e) => {
+    storeAdminState.posPayMethod = e.target.value;
+    paintPosCartPane(parentPanelEl);
+  });
+  document.getElementById("posCashIn")?.addEventListener("change", (e) => {
+    storeAdminState.posCashReceived = Number(e.target.value) || 0;
+    paintPosCartPane(parentPanelEl);
+  });
+  pane.querySelectorAll("[data-cash-preset]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      storeAdminState.posCashReceived = Number(btn.dataset.cashPreset) || 0;
+      paintPosCartPane(parentPanelEl);
+    });
+  });
+
+  document.getElementById("formPosSubmit")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (storeAdminState.posCart.length === 0) return;
+
+    const totals = computePosTotals();
+    const btn = document.getElementById("btnPosFinish");
+    btn.disabled = true;
+    btn.textContent = "Menyimpan Transaksi...";
+
+    const posCode = generateOrderCode("POS");
+    try {
+      const orderRecord = await createStoreOrder(posCode, {
+        sumber: "pos",
+        pembeli_nama: storeAdminState.posCustomerNama.trim() || "Pelanggan Walk-In",
+        pembeli_email: storeAdminState.posCustomerEmail.trim().toLowerCase(),
+        pembeli_wa: storeAdminState.posCustomerWa.trim(),
+        catatan: storeAdminState.posCatatan.trim(),
+        items: storeAdminState.posCart.map((i) => ({
+          product_id: i.product_id,
+          nama: i.nama,
+          harga: Number(i.harga) || 0,
+          qty: Number(i.qty) || 1,
+          subtotal: (Number(i.harga) || 0) * (Number(i.qty) || 1),
+          akses_url: i.akses_url || ""
+        })),
+        subtotal: totals.subtotal,
+        diskon: totals.diskon,
+        total: totals.total,
+        metode_bayar: storeAdminState.posPayMethod,
+        bayar_tunai: totals.cash,
+        kembalian: totals.kembalian,
+        bukti_url: "",
+        status: "selesai"
+      });
+
+      // Reset form kasir
+      storeAdminState.posCart = [];
+      storeAdminState.posCustomerNama = "Pelanggan Walk-In";
+      storeAdminState.posCustomerWa = "";
+      storeAdminState.posCustomerEmail = "";
+      storeAdminState.posDiscountVal = 0;
+      storeAdminState.posCashReceived = 0;
+      storeAdminState.posCatatan = "";
+
+      showToast(`Transaksi Kasir ${posCode} berhasil disimpan!`, "success");
+      openPosSuccessModal(orderRecord, parentPanelEl);
+      await renderStoreAdminTab(parentPanelEl);
+    } catch (err) {
+      showToast(`Gagal simpan POS: ${err.message}`, "error");
+      btn.disabled = false;
+      btn.textContent = "💾 Simpan & Selesaikan Transaksi";
+    }
+  });
+}
+
+function openPosSuccessModal(order, parentPanelEl) {
+  const settings = getSiteSettings();
+  const code = order.order_id || order.id;
+  const itemLines = (order.items || [])
+    .map((i, idx) => `${idx + 1}. ${i.nama} (${i.qty}x) = ${formatRupiah(i.subtotal)}`)
+    .join("\n");
+  const waHref = order.pembeli_wa
+    ? buildWaLink(
+        order.pembeli_wa,
+        [
+          `STRUK TRANSAKSI ${settings.brand_name} OFFICIAL`,
+          `Kode: ${code}`,
+          `Pembeli: ${order.pembeli_nama}`,
+          "",
+          itemLines,
+          "",
+          `Total: ${formatRupiah(order.total)} (${String(order.metode_bayar).toUpperCase()} — LUNAS)`,
+          "",
+          "Terima kasih — Asix Selalu Itu Keren!"
+        ].join("\n")
+      )
+    : "";
+
+  openModal({
+    title: "✅ Transaksi Kasir POS Selesai!",
+    bodyHtml: `
+      <div style="text-align:center;margin-bottom:14px;">
+        <div class="order-code-hero">${escapeHtml(code)}</div>
+      </div>
+      <div class="checkout-summary-box">
+        <div class="checkout-summary-row"><span>Pembeli</span><strong>${escapeHtml(order.pembeli_nama)}</strong></div>
+        <div class="checkout-summary-row"><span>Metode</span><strong>${escapeHtml(String(order.metode_bayar).toUpperCase())} (LUNAS)</strong></div>
+        <div class="checkout-summary-row"><span>Total</span><strong style="color:var(--accent);">${formatRupiah(order.total)}</strong></div>
+        ${Number(order.kembalian) > 0 ? `<div class="checkout-summary-row"><span>Kembalian</span><strong>${formatRupiah(order.kembalian)}</strong></div>` : ""}
+      </div>
+      <div class="modal-action-stack">
+        <div class="modal-action-pair">
+          <button type="button" class="btn btn-primary btn-sm" id="btnPosSuc58">🖨️ Struk 58mm</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnPosSucA4">📄 Invoice A4</button>
+        </div>
+        ${waHref ? `<a href="${escapeHtml(waHref)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary modal-btn-full">💬 Kirim Struk ke WA Pembeli ↗</a>` : ""}
+      </div>
+    `,
+    footerHtml: `<button type="button" class="btn btn-ghost btn-sm" id="btnPosSucNew">🔄 Transaksi Baru</button>`
+  });
+
+  document.getElementById("btnPosSuc58")?.addEventListener("click", () => printOrderReceipt58mm(order));
+  document.getElementById("btnPosSucA4")?.addEventListener("click", () => printOrderInvoiceA4(order));
+  document.getElementById("btnPosSucNew")?.addEventListener("click", closeModal);
 }

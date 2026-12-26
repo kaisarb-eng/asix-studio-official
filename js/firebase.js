@@ -714,6 +714,8 @@ export async function createStoreOrder(orderId, data) {
     diskon: Number(data.diskon) || 0,
     total: Number(data.total) || 0,
     metode_bayar: data.metode_bayar || "qris",
+    bayar_tunai: Number(data.bayar_tunai) || 0,
+    kembalian: Number(data.kembalian) || 0,
     bukti_url: data.bukti_url || "",
     status: data.status || "menunggu_verifikasi",
     tanggal: new Date().toISOString().slice(0, 10),
@@ -756,6 +758,35 @@ export async function fetchMyOrders(email) {
     console.warn("Info baca riwayat pesanan:", err.code || err.message);
     return [];
   }
+}
+
+
+// =============================================================================
+// TAHAP 5 — SUPER ADMIN ORDERS & KASIR POS MANUAL
+// =============================================================================
+
+export async function fetchAllOrdersAdmin() {
+  const snap = await getDocs(collection(db, "orders"));
+  return snap.docs
+    .map((d) => ({ id: d.id, ...d.data() }))
+    .sort((a, b) => {
+      const msA = typeof a.created_at?.toMillis === "function" ? a.created_at.toMillis() : 0;
+      const msB = typeof b.created_at?.toMillis === "function" ? b.created_at.toMillis() : 0;
+      return msB - msA || String(b.tanggal || "").localeCompare(String(a.tanggal || "")) || String(b.id).localeCompare(String(a.id));
+    });
+}
+
+export async function updateOrderStatusAdmin(orderId, status) {
+  const allowed = ["menunggu_verifikasi", "diproses", "selesai", "dibatalkan"];
+  const safeStatus = allowed.includes(status) ? status : "diproses";
+  await updateDoc(doc(db, "orders", orderId), {
+    status: safeStatus,
+    updated_at: serverTimestamp()
+  });
+}
+
+export async function deleteOrderDoc(orderId) {
+  await deleteDoc(doc(db, "orders", orderId));
 }
 
 export {

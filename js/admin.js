@@ -11,6 +11,7 @@ import { isSuperAdmin, getAuthState, triggerGoogleLogin } from "./auth.js";
 import {
   saveSiteSettings,
   fetchPublicCollection,
+  fetchAllOrdersAdmin,
   fetchAllMembers,
   saveMemberDoc,
   deleteMemberDoc,
@@ -25,7 +26,7 @@ import {
 } from "./firebase.js";
 import { uploadImageToStorage } from "./storage.js";
 import { renderContentAndTestiAdminTab, renderCsvMigrationTab } from "./admin-content.js";
-import { renderStoreAdminTab } from "./admin-store.js";
+import { renderStoreAdminTab, setStoreAdminSubTab } from "./admin-store.js";
 import {
   escapeHtml,
   showToast,
@@ -203,13 +204,14 @@ function renderUpcomingTab(panelEl, title, stageLabel, desc) {
 // =============================================================================
 
 async function renderDashboardTab(panelEl) {
-  const [members, moduls, materis, products, testimonials, faqs] = await Promise.all([
+  const [members, moduls, materis, products, testimonials, faqs, orders] = await Promise.all([
     fetchAllMembers(),
     fetchAllModuls(),
     fetchAllMateris(),
     fetchPublicCollection("products"),
     fetchPublicCollection("testimonials", "status", "terbit"),
-    fetchPublicCollection("faqs")
+    fetchPublicCollection("faqs"),
+    fetchAllOrdersAdmin()
   ]);
 
   adminState.members = members;
@@ -218,39 +220,49 @@ async function renderDashboardTab(panelEl) {
   const activeMembers = members.filter((m) => m.status === "aktif").length;
   const activeModuls = moduls.filter((m) => m.status !== "nonaktif").length;
   const activeMateris = materis.filter((m) => m.status !== "nonaktif").length;
+  const totalOmzet = orders
+    .filter((o) => o.status === "selesai")
+    .reduce((sum, o) => sum + (Number(o.total) || 0), 0);
+  const pendingOrders = orders.filter((o) => o.status === "menunggu_verifikasi").length;
 
   panelEl.innerHTML = `
     <div class="admin-header-row">
       <div>
         <h2>Dashboard Super Admin</h2>
-        <p class="admin-sub" style="margin-bottom:0;">Ringkasan real-time database Cloud Firestore ASIX STUDIO Official.</p>
+        <p class="admin-sub" style="margin-bottom:0;">Ringkasan real-time ekosistem ASIX STUDIO Official (Academy, Store, POS &amp; Konten).</p>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button type="button" class="btn btn-primary btn-sm" id="btnQuickAddMember">+ Tambah Member</button>
-        <button type="button" class="btn btn-secondary btn-sm" id="btnQuickAddModul">+ Tambah Modul</button>
-        <button type="button" class="btn btn-ghost btn-sm" id="btnQuickCsvMigrate">📥 Migrasi CSV</button>
+        <button type="button" class="btn btn-primary btn-sm" id="btnQuickOpenPos">🧾 Buka Kasir POS</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="btnQuickAddMember">+ Member</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="btnQuickAddModul">+ Modul</button>
+        <a href="#/qr" class="btn btn-ghost btn-sm">📱 QR Code PNG</a>
       </div>
     </div>
 
     <div class="admin-stats-grid">
+      <div class="stat-box"><small>Omzet Lunas (Online+POS)</small><strong style="font-size:18px;">${formatRupiah(totalOmzet)}</strong></div>
+      <div class="stat-box"><small>Pesanan Pending</small><strong>${pendingOrders}</strong></div>
       <div class="stat-box"><small>Member Aktif</small><strong>${activeMembers}</strong></div>
-      <div class="stat-box"><small>Modul Aktif</small><strong>${activeModuls}</strong></div>
-      <div class="stat-box"><small>Total Materi</small><strong>${activeMateris}</strong></div>
+      <div class="stat-box"><small>Modul / Materi</small><strong>${activeModuls} / ${activeMateris}</strong></div>
       <div class="stat-box"><small>Produk Store</small><strong>${products.length}</strong></div>
-      <div class="stat-box"><small>Testimoni Terbit</small><strong>${testimonials.length}</strong></div>
-      <div class="stat-box"><small>FAQ Aktif</small><strong>${faqs.length}</strong></div>
+      <div class="stat-box"><small>Testimoni / FAQ</small><strong>${testimonials.length} / ${faqs.length}</strong></div>
     </div>
 
     <div class="form-section">
-      <h3>Status Eksekusi Proyek (Tahap 4 Aktif)</h3>
+      <h3>🎉 ASIX STUDIO Official — Semua Modul Aktif Penuh (Tahap 0 – Tahap 5 FINAL)</h3>
       <p style="margin:0;color:var(--text-soft);font-size:14px;line-height:1.7;">
-        ✅ <strong>Tab Kelola Member (1 Pintu):</strong> Tambah/edit Gmail member, status aktif/nonaktif, dan centang akses modul langsung dalam 1 modal.<br/>
-        ✅ <strong>Tab Asix Academy:</strong> CRUD Modul (upload cover Cloudinary, harga coret/promo, urutan ↑↓) + CRUD Materi per Bab (Video YouTube, Drive, File, Link, Teks, saklar Preview Publik).<br/>
-        ✅ <strong>Tab Pengaturan &amp; Tema:</strong> Custom warna auto-kontras, 3 Preset Hero, Video Promo YouTube, Running Text, dan Logo.<br/>
-        ✅ <strong>Tab Konten, Testimoni &amp; FAQ:</strong> CRUD Library/Today/Tools (saklar Publik vs Member), moderasi Testimoni Member, FAQ lengkap &amp; <strong>Tab 📥 Migrasi CSV</strong>.<br/>✅ <strong>Asix Store (Tahap 4):</strong> Katalog Produk, CRUD Produk Store, Keranjang Global, Checkout Hybrid (QRIS/Transfer + Upload Bukti + WA), Lacak Pesanan &amp; Invoice A4.<br/>🚀 <strong>Langkah Penutup (Tahap 5):</strong> Verifikasi Pesanan Online Admin, Kasir POS Manual &amp; Cetak Struk Thermal 58mm.
+        ✅ <strong>Asix Academy (LMS):</strong> Katalog, Ruang Belajar, 5 Tipe Materi, Preview Publik aman Rules, Progress Real-Time &amp; Member 1 Pintu.<br/>
+        ✅ <strong>Asix Store &amp; Kasir POS:</strong> Katalog, Keranjang Global, Checkout Hybrid (QRIS/Transfer + Upload Bukti + WA), Lacak Pesanan, Verifikasi Admin, Kasir POS Manual, Cetak Struk 58mm &amp; Invoice A4.<br/>
+        ✅ <strong>Asix Library, Today, Tools, Testimoni, FAQ &amp; QR Code:</strong> Saklar Publik/Member, Migrasi CSV 1-Klik, Mode Gelap/Terang, serta Halaman <code>#/qr</code> untuk unduh PNG Story WA (9:16) &amp; Poster Cetak.
       </p>
     </div>
   `;
+
+  document.getElementById("btnQuickOpenPos")?.addEventListener("click", () => {
+    setStoreAdminSubTab("pos");
+    adminState.activeTab = "store";
+    renderAdminPage(currentMountEl);
+  });
 
   document.getElementById("btnQuickAddMember")?.addEventListener("click", () => {
     adminState.activeTab = "members";
@@ -261,11 +273,6 @@ async function renderDashboardTab(panelEl) {
     adminState.activeTab = "academy";
     adminState.selectedModulId = null;
     renderAdminPage(currentMountEl).then(() => openModulModal(null));
-  });
-
-  document.getElementById("btnQuickCsvMigrate")?.addEventListener("click", () => {
-    adminState.activeTab = "migrate";
-    renderAdminPage(currentMountEl);
   });
 }
 
