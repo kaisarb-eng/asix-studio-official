@@ -23,6 +23,7 @@ import {
   formatRichTextHtml,
   buildWaLink,
   showToast,
+  normalizeImageUrl,
   openModal,
   closeModal
 } from "./utils.js";
@@ -245,8 +246,9 @@ async function renderCatalogView(mountEl, moduls) {
         const progData = progressMap.get(m.id) || { completed_materi_ids: [] };
         const prog = calculateDynamicProgress(activeIds, progData.completed_materi_ids);
 
-        const coverHtml = m.cover_url
-          ? `<img src="${escapeHtml(m.cover_url)}" alt="${escapeHtml(m.nama_modul)}" loading="lazy" />`
+        const coverSrc = normalizeImageUrl(m.cover_url);
+        const coverHtml = coverSrc
+          ? `<img src="${escapeHtml(coverSrc)}" alt="${escapeHtml(m.nama_modul)}" loading="lazy" />`
           : `<div class="cover-placeholder"><span class="cover-icon">🎓</span><span>${escapeHtml(m.nama_modul)}</span></div>`;
 
         return `
@@ -865,18 +867,23 @@ function buildMaterialStageHtml(mat) {
 
   // 4. LINK / TOOLS INTERAKTIF
   if (tipe === "link") {
+    const hasUrl = Boolean(String(mat.url || "").trim());
     let hostLabel = mat.url || "";
-    try { hostLabel = new URL(mat.url).hostname; } catch {}
+    try { if (hasUrl) hostLabel = new URL(mat.url).hostname; } catch {}
     return `
       <div class="interactive-stage-card">
         <div class="stage-big-icon">🔗</div>
         <span class="eyebrow-pill">Tools &amp; Tautan Interaktif</span>
         <h3>${escapeHtml(mat.judul)}</h3>
-        <p>Akses tools, aplikasi praktik, atau sumber daya eksternal melalui tautan resmi berikut: <code>${escapeHtml(hostLabel)}</code></p>
-        <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
-          <a href="${escapeHtml(mat.url)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">🚀 Buka Tools / Link ↗</a>
-          <button type="button" id="btnCopyMateriUrl" class="btn btn-secondary">📋 Salin URL</button>
-        </div>
+        ${
+          hasUrl
+            ? `<p>Akses tools, aplikasi praktik, atau sumber daya eksternal melalui tautan resmi berikut: <code>${escapeHtml(hostLabel)}</code></p>
+               <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+                 <a href="${escapeHtml(mat.url)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">🚀 Buka Tools / Link ↗</a>
+                 <button type="button" id="btnCopyMateriUrl" class="btn btn-secondary">📋 Salin URL</button>
+               </div>`
+            : `<p>Baca panduan lengkap dan tautan praktik di bagian <strong>Catatan &amp; Ringkasan Materi</strong> di bawah ini.</p>`
+        }
       </div>
     `;
   }

@@ -1,9 +1,9 @@
 // =============================================================================
-// ASIX STUDIO OFFICIAL — SPA Router & Bootstrap Aplikasi (Tahap 2B)
+// ASIX STUDIO OFFICIAL — SPA Router & Bootstrap Aplikasi (Tahap 3)
 // =============================================================================
 
 import { fetchSiteSettings } from "./firebase.js";
-import { applySiteTheme } from "./theme.js";
+import { applySiteTheme, initColorMode, toggleColorMode } from "./theme.js";
 import { initAuthObserver, subscribeAuth, isSuperAdmin, triggerGoogleLogin } from "./auth.js";
 import { renderHomePage, cleanupHomeView } from "./home.js";
 import { renderAcademyPage } from "./academy.js";
@@ -77,7 +77,7 @@ async function handleRouteChange() {
     case "today":
     case "tools":
     case "faq":
-      await renderContentPanel(mainEl, route);
+      await renderContentPanel(mainEl, route, param);
       break;
     case "admin":
       await renderAdminPage(mainEl);
@@ -89,6 +89,12 @@ async function handleRouteChange() {
 }
 
 function bindGlobalChromeEvents() {
+  // Dark / Light Mode Toggle
+  document.getElementById("btnColorModeToggle")?.addEventListener("click", () => {
+    const next = toggleColorMode();
+    showToast(next === "light" ? "Mode Terang aktif ☀️" : "Mode Gelap aktif 🌙", "info", 1800);
+  });
+
   // Mobile "Lainnya" Sheet
   document.getElementById("btnMobileMore")?.addEventListener("click", toggleMoreSheet);
   document.getElementById("btnCloseMoreSheet")?.addEventListener("click", closeMoreSheet);
@@ -119,6 +125,7 @@ function bindGlobalChromeEvents() {
 }
 
 async function bootstrapApp() {
+  initColorMode();
   applySiteTheme();
   bindGlobalChromeEvents();
 
@@ -132,9 +139,10 @@ async function bootstrapApp() {
   await handleRouteChange();
   window.addEventListener("hashchange", handleRouteChange);
 
+  // Re-render halaman aktif bila status login berubah
   subscribeAuth(() => {
     const { route } = parseRoute();
-    if (route === "admin" || route === "home" || route === "academy") {
+    if (["admin", "home", "academy", "library", "today", "tools"].includes(route)) {
       handleRouteChange();
     }
   });

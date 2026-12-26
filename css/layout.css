@@ -2,10 +2,13 @@
    ASIX STUDIO OFFICIAL — Layout Global (Running Text, Header, Bottom Nav, Footer)
    ============================================================================= */
 
-/* 1. STICKY RUNNING TEXT — ALWAYS VISIBLE ABOVE HEADER */
+/* 1. FIXED RUNNING TEXT — ALWAYS VISIBLE ABOVE HEADER ON ALL PHONES & BROWSERS */
 .running-bar {
-  position: sticky;
+  position: fixed;
   top: 0;
+  left: 0;
+  right: 0;
+  width: 100%;
   z-index: 1000;
   height: var(--running-height);
   display: flex;
@@ -81,10 +84,13 @@
   }
 }
 
-/* 2. STICKY FROSTED GLASS HEADER */
+/* 2. FIXED FROSTED GLASS HEADER */
 .site-header {
-  position: sticky;
+  position: fixed;
   top: var(--running-height);
+  left: 0;
+  right: 0;
+  width: 100%;
   z-index: 950;
   height: var(--header-height);
   background: var(--surface-glass-strong);
@@ -343,9 +349,10 @@
   background: var(--danger-bg);
 }
 
-/* 3. MAIN CONTENT */
+/* 3. MAIN CONTENT (offset otomatis untuk Fixed Running Text + Fixed Header) */
 .app-main {
-  min-height: calc(100vh - var(--running-height) - var(--header-height) - 240px);
+  padding-top: calc(var(--running-height) + var(--header-height));
+  min-height: calc(100vh - 240px);
   padding-bottom: 48px;
 }
 
@@ -377,7 +384,7 @@
 /* 4. FOOTER PROFESIONAL */
 .site-footer {
   margin-top: 56px;
-  background: rgba(7, 11, 20, 0.86);
+  background: var(--surface-footer);
   backdrop-filter: blur(18px);
   border-top: 1px solid var(--border-glass);
   padding: 48px 0 28px;
@@ -692,5 +699,88 @@
 
   .user-chip-name {
     max-width: 78px;
+  }
+}
+
+/* Mode Toggle Button & Footer Tagline (Tahap 3) */
+.mode-toggle-btn {
+  font-size: 16px;
+  line-height: 1;
+}
+
+.footer-tagline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 10px;
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--accent);
+}
+
+html[data-color-mode="light"] .footer-tagline {
+  color: var(--primary);
+}
+
+/* Light Mode Refinements for Layout Chrome */
+html[data-color-mode="light"] .nav-link:hover,
+html[data-color-mode="light"] .user-menu-item:hover {
+  background: rgba(15, 23, 42, 0.06);
+}
+
+html[data-color-mode="light"] .icon-btn,
+html[data-color-mode="light"] .user-chip,
+html[data-color-mode="light"] .footer-admin-btn,
+html[data-color-mode="light"] .sheet-link {
+  background: rgba(15, 23, 42, 0.04);
+}
+
+html[data-color-mode="light"] .verified-pill {
+  color: var(--success-ink);
+}
+
+html[data-color-mode="light"] .wa-support-card {
+  background: rgba(22, 163, 74, 0.09);
+  border-color: rgba(22, 163, 74, 0.35);
+}
+
+html[data-color-mode="light"] .wa-support-card small {
+  color: #166534;
+}
+
+html[data-color-mode="light"] .wa-support-card strong {
+  color: #0f172a;
+}
+
+html[data-color-mode="light"] .wa-support-card span {
+  color: #15803d;
+}
+
+html[data-color-mode="light"] .sheet-link-wa {
+  color: #166534;
+}
+
+html[data-color-mode="light"] .user-menu-item.danger {
+  color: var(--danger-ink);
+}
+
+html[data-color-mode="light"] .bottom-nav-item.active {
+  color: var(--primary);
+}
+
+@media (max-width: 480px) {
+  .header-actions {
+    gap: 6px;
+  }
+
+  .icon-btn {
+    width: 36px;
+    height: 36px;
+  }
+
+  .brand-text small {
+    display: none;
   }
 }

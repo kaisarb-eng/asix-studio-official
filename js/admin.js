@@ -24,6 +24,7 @@ import {
   swapSortOrder
 } from "./firebase.js";
 import { uploadImageToStorage } from "./storage.js";
+import { renderContentAndTestiAdminTab, renderCsvMigrationTab } from "./admin-content.js";
 import {
   escapeHtml,
   showToast,
@@ -32,6 +33,7 @@ import {
   formatDateShort,
   generateNextCode,
   buildWaLink,
+  normalizeImageUrl,
   openModal,
   closeModal
 } from "./utils.js";
@@ -100,7 +102,8 @@ export async function renderAdminPage(mountEl) {
     { key: "members", label: "👥 Kelola Member" },
     { key: "academy", label: "🎓 Asix Academy" },
     { key: "store", label: "🛒 Store & Kasir POS" },
-    { key: "content", label: "📚 Konten & Testimoni" },
+    { key: "content", label: "📚 Konten, Testi & FAQ" },
+    { key: "migrate", label: "📥 Migrasi CSV" },
     { key: "settings", label: "⚙️ Pengaturan & Tema" }
   ];
 
@@ -162,13 +165,10 @@ async function renderActiveTabBody() {
         "Aktif di Tahap 4 & 5",
         "Kelola katalog produk digital, verifikasi pesanan online, input transaksi Kasir/POS manual, dan cetak struk 58mm / invoice A4."
       );
-    } else {
-      renderUpcomingTab(
-        panelEl,
-        "Kelola Konten, Testimoni & FAQ",
-        "Aktif di Tahap 3 & 5",
-        "CRUD Asix Library, Asix Today, dan Asix Tools dengan saklar Publik vs Khusus Member, moderasi testimoni member, dan pengelolaan FAQ."
-      );
+    } else if (adminState.activeTab === "content") {
+      await renderContentAndTestiAdminTab(panelEl);
+    } else if (adminState.activeTab === "migrate") {
+      await renderCsvMigrationTab(panelEl);
     }
   } catch (err) {
     console.error("Admin render error:", err);
@@ -232,6 +232,7 @@ async function renderDashboardTab(panelEl) {
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <button type="button" class="btn btn-primary btn-sm" id="btnQuickAddMember">+ Tambah Member</button>
         <button type="button" class="btn btn-secondary btn-sm" id="btnQuickAddModul">+ Tambah Modul</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btnQuickCsvMigrate">📥 Migrasi CSV</button>
       </div>
     </div>
 
@@ -245,12 +246,12 @@ async function renderDashboardTab(panelEl) {
     </div>
 
     <div class="form-section">
-      <h3>Status Eksekusi Proyek (Tahap 2A Aktif)</h3>
+      <h3>Status Eksekusi Proyek (Tahap 3 Aktif)</h3>
       <p style="margin:0;color:var(--text-soft);font-size:14px;line-height:1.7;">
         ✅ <strong>Tab Kelola Member (1 Pintu):</strong> Tambah/edit Gmail member, status aktif/nonaktif, dan centang akses modul langsung dalam 1 modal.<br/>
         ✅ <strong>Tab Asix Academy:</strong> CRUD Modul (upload cover Cloudinary, harga coret/promo, urutan ↑↓) + CRUD Materi per Bab (Video YouTube, Drive, File, Link, Teks, saklar Preview Publik).<br/>
         ✅ <strong>Tab Pengaturan &amp; Tema:</strong> Custom warna auto-kontras, 3 Preset Hero, Video Promo YouTube, Running Text, dan Logo.<br/>
-        🚀 <strong>Langkah Berikutnya (Tahap 2B):</strong> Mengaktifkan halaman publik &amp; ruang belajar member di menu <code>Asix Academy</code> lengkap dengan pemutar materi &amp; checklist progress real-time.
+        ✅ <strong>Tab Konten, Testimoni &amp; FAQ:</strong> CRUD Library/Today/Tools (saklar Publik vs Member), moderasi Testimoni Member, FAQ lengkap &amp; <strong>Tab 📥 Migrasi CSV</strong>.<br/>🚀 <strong>Langkah Berikutnya (Tahap 4 &amp; 5):</strong> Asix Store (Keranjang, Checkout Hybrid, Lacak Pesanan) &amp; Kasir POS Manual.
       </p>
     </div>
   `;
@@ -264,6 +265,11 @@ async function renderDashboardTab(panelEl) {
     adminState.activeTab = "academy";
     adminState.selectedModulId = null;
     renderAdminPage(currentMountEl).then(() => openModulModal(null));
+  });
+
+  document.getElementById("btnQuickCsvMigrate")?.addEventListener("click", () => {
+    adminState.activeTab = "migrate";
+    renderAdminPage(currentMountEl);
   });
 }
 
@@ -688,7 +694,7 @@ function paintModulList() {
         <article class="admin-item-card">
           <div class="admin-item-main">
             <div class="admin-item-thumb">
-              ${m.cover_url ? `<img src="${escapeHtml(m.cover_url)}" alt="${escapeHtml(m.nama_modul)}" loading="lazy" />` : "🎓"}
+              ${normalizeImageUrl(m.cover_url) ? `<img src="${escapeHtml(normalizeImageUrl(m.cover_url))}" alt="${escapeHtml(m.nama_modul)}" loading="lazy" />` : "🎓"}
             </div>
             <div class="admin-item-info">
               <div class="admin-item-title-row">
@@ -807,7 +813,7 @@ function openModulModal(existingModul = null) {
           <label>Cover Modul (Upload langsung dari Galeri → Cloudinary)</label>
           <div class="upload-inline">
             <div class="cover-upload-preview" id="modCoverPreviewBox">
-              ${existingModul?.cover_url ? `<img src="${escapeHtml(existingModul.cover_url)}" alt="Cover" />` : "Belum ada cover"}
+              ${normalizeImageUrl(existingModul?.cover_url) ? `<img src="${escapeHtml(normalizeImageUrl(existingModul.cover_url))}" alt="Cover" />` : "Belum ada cover"}
             </div>
             <div>
               <label class="btn btn-secondary btn-sm" style="cursor:pointer;">

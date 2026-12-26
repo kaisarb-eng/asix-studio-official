@@ -279,7 +279,7 @@ export async function syncModulCurriculumSummary(modulId) {
   );
 }
 
-export async function saveMateriDoc(materiId, data, isNew = false) {
+export async function saveMateriDoc(materiId, data, isNew = false, skipSync = false) {
   const payload = {
     modul_id: data.modul_id,
     bagian: data.bagian || "Bab 1: Pengenalan",
@@ -298,7 +298,9 @@ export async function saveMateriDoc(materiId, data, isNew = false) {
   }
 
   await setDoc(doc(db, "materis", materiId), payload, { merge: true });
-  await syncModulCurriculumSummary(data.modul_id);
+  if (!skipSync) {
+    await syncModulCurriculumSummary(data.modul_id);
+  }
 }
 
 export async function deleteMateriDoc(materiId, modulId) {
@@ -485,6 +487,143 @@ export async function fetchPreviewCurriculumForGuest(modul) {
     console.warn("Fallback preview materi:", err.code || err.message);
     return [];
   }
+}
+
+
+// =============================================================================
+// TAHAP 3 — CONTENTS (LIBRARY, TODAY, TOOLS), TESTIMONIALS & FAQS
+// =============================================================================
+
+/**
+ * Mengambil konten sesuai hak akses Security Rules:
+ * - Member aktif / Super Admin: semua konten (publik + member_only)
+ * - Pengunjung publik: hanya dokumen dengan akses == "publik"
+ */
+export async function fetchContentsForUser(isMemberOrAdmin = false) {
+  try {
+    const colRef = collection(db, "contents");
+    const q = isMemberOrAdmin ? colRef : query(colRef, where("akses", "==", "publik"));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({ id: d.id, ...d.data() }))
+      .sort((a, b) => String(b.tanggal || "").localeCompare(String(a.tanggal || "")));
+  } catch (err) {
+    console.warn("Info baca contents:", err.code || err.message);
+    return [];
+  }
+}
+
+export async function fetchAllContentsAdmin() {
+  const snap = await getDocs(collection(db, "contents"));
+  return snap.docs
+    .map((d) => ({ id: d.id, ...d.data() }))
+    .sort((a, b) => String(b.tanggal || "").localeCompare(String(a.tanggal || "")) || String(b.id).localeCompare(String(a.id)));
+}
+
+export async function saveContentDoc(contentId, data, isNew = false) {
+  const payload = {
+    panel: ["library", "today", "tools"].includes(data.panel) ? data.panel : "library",
+    judul: data.judul || "",
+    ringkasan: data.ringkasan || "",
+    isi: data.isi || "",
+    cover_url: data.cover_url || "",
+    link: data.link || "",
+    kategori: data.kategori || "Umum",
+    akses: data.akses === "member_only" ? "member_only" : "publik",
+    status: data.status === "draft" ? "draft" : "terbit",
+    tanggal: data.tanggal || new Date().toISOString().slice(0, 10),
+    updated_at: serverTimestamp()
+  };
+  if (isNew) {
+    payload.created_at = serverTimestamp();
+  }
+  await setDoc(doc(db, "contents", contentId), payload, { merge: true });
+}
+
+export async function deleteContentDoc(contentId) {
+  await deleteDoc(doc(db, "contents", contentId));
+}
+
+// --- TESTIMONIALS ---
+
+export async function fetchAllTestimonialsAdmin() {
+  const snap = await getDocs(collection(db, "testimonials"));
+  const rank = { pending: 0, terbit: 1, sembunyi: 2 };
+  return snap.docs
+    .map((d) => ({ id: d.id, ...d.data() }))
+    .sort((a, b) => (rank[a.status] ?? 9) - (rank[b.status] ?? 9) || String(b.tanggal || "").localeCompare(String(a.tanggal || "")));
+}
+
+/**
+ * Member aktif mengirim testimoni baru (wajib status: 'pending' sesuai Firestore Security Rules).
+ */
+export async function submitMemberTestimonial({ nama, asal, isi, email }) {
+  const docId = `TST-${Date.now().toString(36).toUpperCase()}`;
+  await setDoc(doc(db, "testimonials", docId), {
+    nama: String(nama || "").trim(),
+    asal: String(asal || "").trim() || "Member Asix",
+    isi: String(isi || "").trim(),
+    email: String(email || "").trim().toLowerCase(),
+    status: "pending",
+    tanggal: new Date().toISOString().slice(0, 10),
+    created_at: serverTimestamp()
+  });
+  return docId;
+}
+
+export async function saveTestimonialAdmin(testiId, data, isNew = false) {
+  const payload = {
+    nama: data.nama || "",
+    asal: data.asal || "Member Asix",
+    isi: data.isi || "",
+    email: data.email || "",
+    status: ["pending", "terbit", "sembunyi"].includes(data.status) ? data.status : "terbit",
+    tanggal: data.tanggal || new Date().toISOString().slice(0, 10),
+    updated_at: serverTimestamp()
+  };
+  if (isNew) {
+    payload.created_at = serverTimestamp();
+  }
+  await setDoc(doc(db, "testimonials", testiId), payload, { merge: true });
+}
+
+export async function updateTestimonialStatus(testiId, status) {
+  await updateDoc(doc(db, "testimonials", testiId), {
+    status,
+    updated_at: serverTimestamp()
+  });
+}
+
+export async function deleteTestimonialDoc(testiId) {
+  await deleteDoc(doc(db, "testimonials", testiId));
+}
+
+// --- FAQS ---
+
+export async function fetchAllFaqs() {
+  const snap = await getDocs(collection(db, "faqs"));
+  return snap.docs
+    .map((d) => ({ id: d.id, ...d.data() }))
+    .sort((a, b) => (Number(a.urutan) || 999) - (Number(b.urutan) || 999) || String(a.id).localeCompare(String(b.id)));
+}
+
+export async function saveFaqDoc(faqId, data, isNew = false) {
+  const payload = {
+    modul_id: String(data.modul_id || "").trim(),
+    pertanyaan: data.pertanyaan || "",
+    jawaban: data.jawaban || "",
+    urutan: Number(data.urutan) || 1,
+    status: data.status === "nonaktif" ? "nonaktif" : "aktif",
+    updated_at: serverTimestamp()
+  };
+  if (isNew) {
+    payload.created_at = serverTimestamp();
+  }
+  await setDoc(doc(db, "faqs", faqId), payload, { merge: true });
+}
+
+export async function deleteFaqDoc(faqId) {
+  await deleteDoc(doc(db, "faqs", faqId));
 }
 
 export {

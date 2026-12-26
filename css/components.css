@@ -480,23 +480,24 @@
 
 .sound-toggle-btn {
   position: absolute;
-  right: 14px;
-  bottom: 14px;
+  top: 12px;
+  right: 12px;
   z-index: 15;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 9px 15px;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.28);
-  background: rgba(7, 11, 20, 0.84);
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  background: rgba(7, 11, 20, 0.78);
   backdrop-filter: blur(12px);
   color: #ffffff;
-  font-size: 13px;
-  font-weight: 700;
+  font-size: 18px;
+  line-height: 1;
   cursor: pointer;
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5);
-  transition: transform 0.15s ease, background 0.15s ease;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+  transition: transform 0.16s ease, background 0.16s ease;
 }
 
 .sound-toggle-btn:hover {
@@ -1630,4 +1631,290 @@
   .drive-frame-wrap {
     height: 360px;
   }
+}
+
+/* =============================================================================
+   HERO EYEBROW ROW & ANIMATED TAGLINE "ASIX SELALU ITU KEREN" (TAHAP 3)
+   ============================================================================= */
+
+.hero-eyebrow-row {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.hero-spotlight .hero-eyebrow-row {
+  justify-content: center;
+}
+
+.asix-tagline-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 13px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  background: linear-gradient(135deg, var(--primary), var(--accent));
+  color: var(--on-primary);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25), 0 6px 20px rgba(var(--primary-rgb), 0.42);
+  animation: asixTaglinePulseGlow 2.4s ease-in-out infinite;
+}
+
+.asix-tagline-badge .tl-word {
+  display: inline-block;
+  animation: asixTaglineWave 2.1s ease-in-out infinite;
+  animation-delay: calc(var(--ti, 0) * 0.14s);
+}
+
+@keyframes asixTaglineWave {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  45% {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes asixTaglinePulseGlow {
+  0%, 100% {
+    box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.24), 0 4px 16px rgba(var(--primary-rgb), 0.35);
+    filter: brightness(1);
+  }
+  50% {
+    box-shadow: 0 0 0 3px rgba(var(--accent-rgb), 0.48), 0 6px 26px rgba(var(--primary-rgb), 0.65);
+    filter: brightness(1.1);
+  }
+}
+
+/* =============================================================================
+   TAHAP 3 — ASIX LIBRARY, ASIX TODAY, ASIX TOOLS, READER MODAL & FAQ PAGE
+   ============================================================================= */
+
+.content-hub-section {
+  padding: 32px 0 48px;
+}
+
+.member-unlock-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 16px 20px;
+  border-radius: var(--radius-lg);
+  background: linear-gradient(135deg, rgba(var(--primary-rgb), 0.14), var(--surface-card));
+  border: 1px solid rgba(var(--primary-rgb), 0.38);
+  margin-bottom: 22px;
+}
+
+.member-unlock-strip p {
+  margin: 3px 0 0;
+  font-size: 13.5px;
+  color: var(--text-soft);
+}
+
+.content-card-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}
+
+.content-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.content-card-actions .btn {
+  flex: 1 1 auto;
+}
+
+/* Detail Reader Modal */
+.reader-cover-wrap {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: linear-gradient(135deg, rgba(var(--primary-rgb), 0.2), rgba(15, 23, 42, 0.9));
+  border: 1px solid var(--border-glass);
+  margin-bottom: 16px;
+}
+
+.reader-cover-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.reader-meta-pills {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.reader-content-body {
+  font-size: 14.5px;
+  line-height: 1.78;
+  color: var(--text-soft);
+  padding: 14px 16px;
+  border-radius: var(--radius-md);
+  background: var(--surface-panel-inner);
+  border: 1px solid var(--border-glass);
+}
+
+/* FAQ Support CTA Card */
+.faq-support-banner {
+  margin-top: 28px;
+  padding: 24px;
+  border-radius: var(--radius-xl);
+  background: linear-gradient(135deg, rgba(var(--primary-rgb), 0.14), var(--surface-card));
+  border: 1px solid var(--border-strong);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.faq-support-banner h3 {
+  margin: 0 0 4px;
+  font-family: var(--font-display);
+  font-size: 19px;
+}
+
+.faq-support-banner p {
+  margin: 0;
+  font-size: 14px;
+  color: var(--text-soft);
+}
+
+/* =============================================================================
+   LIGHT MODE REFINEMENTS FOR COMPONENTS & ACADEMY
+   ============================================================================= */
+
+html[data-color-mode="light"] .eyebrow-pill {
+  color: var(--primary);
+  background: rgba(var(--primary-rgb), 0.12);
+}
+
+html[data-color-mode="light"] .badge {
+  background: rgba(255, 255, 255, 0.88);
+  color: #0f172a;
+}
+
+html[data-color-mode="light"] .badge-public {
+  background: rgba(220, 252, 231, 0.94);
+  color: #15803d;
+  border-color: rgba(22, 163, 74, 0.35);
+}
+
+html[data-color-mode="light"] .badge-member {
+  background: rgba(var(--primary-rgb), 0.16);
+  color: #0f172a;
+  border-color: rgba(var(--primary-rgb), 0.45);
+}
+
+html[data-color-mode="light"] .badge-locked {
+  background: rgba(15, 23, 42, 0.82);
+  color: #ffffff;
+}
+
+html[data-color-mode="light"] .btn-secondary {
+  background: rgba(15, 23, 42, 0.05);
+  color: #0f172a;
+}
+
+html[data-color-mode="light"] .btn-danger {
+  color: var(--danger-ink);
+}
+
+html[data-color-mode="light"] .spotlight-mini,
+html[data-color-mode="light"] .classroom-progress-pill,
+html[data-color-mode="light"] .materi-notes-box,
+html[data-color-mode="light"] .article-reader-stage {
+  background: var(--surface-panel-inner);
+}
+
+html[data-color-mode="light"] .academy-search-input {
+  background: var(--surface-input);
+  color: var(--text-main);
+}
+
+html[data-color-mode="light"] .filter-chip {
+  background: rgba(15, 23, 42, 0.04);
+}
+
+html[data-color-mode="light"] .curriculum-item {
+  background: rgba(15, 23, 42, 0.025);
+}
+
+html[data-color-mode="light"] .curriculum-item:hover {
+  background: rgba(15, 23, 42, 0.06);
+}
+
+html[data-color-mode="light"] .cur-icon {
+  background: rgba(15, 23, 42, 0.07);
+}
+
+html[data-color-mode="light"] .cur-icon-done {
+  color: #15803d;
+}
+
+html[data-color-mode="light"] .interactive-stage-card {
+  background: radial-gradient(circle at 50% 0%, rgba(var(--primary-rgb), 0.14), transparent 62%),
+              #f8fafc;
+}
+
+html[data-color-mode="light"] .progress-bar-track {
+  background: rgba(15, 23, 42, 0.1);
+}
+
+html[data-color-mode="light"] .showcase-dot {
+  background: rgba(15, 23, 42, 0.18);
+}
+
+html[data-color-mode="light"] .bento-tile.wide {
+  background: linear-gradient(135deg, rgba(var(--primary-rgb), 0.16), rgba(255, 255, 255, 0.9));
+}
+
+html[data-color-mode="light"] .preview-upsell-banner {
+  background: linear-gradient(135deg, rgba(var(--primary-rgb), 0.14), rgba(255, 255, 255, 0.92));
+}
+
+html[data-color-mode="light"] .btn-complete-done {
+  color: #15803d;
+}
+
+html[data-color-mode="light"] .price-now,
+html[data-color-mode="light"] .testi-author small,
+html[data-color-mode="light"] .bento-tile .bento-num,
+html[data-color-mode="light"] .modul-highlight-note,
+html[data-color-mode="light"] .card-progress-meta strong,
+html[data-color-mode="light"] .curriculum-head small,
+html[data-color-mode="light"] .curriculum-bab-title,
+html[data-color-mode="light"] .faq-chevron {
+  color: var(--primary);
+}
+
+html[data-color-mode="light"] .toast-item.success { color: #15803d; }
+html[data-color-mode="light"] .toast-item.error { color: #b91c1c; }
+html[data-color-mode="light"] .toast-item.info { color: #0f172a; }
+
+html[data-color-mode="light"] .hero-title.anim-spectrum-flow {
+  background: linear-gradient(90deg, #0f172a 0%, var(--primary) 35%, #0284c7 70%, #0f172a 100%);
+  background-size: 240% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }

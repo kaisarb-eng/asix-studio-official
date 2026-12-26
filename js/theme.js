@@ -1,14 +1,56 @@
 // =============================================================================
-// ASIX STUDIO OFFICIAL — Theme Engine, Auto-Contrast, Running Text & Favicon
+// ASIX STUDIO OFFICIAL — Theme Engine, Dark/Light Mode, Auto-Contrast & Favicon
 // =============================================================================
 
 import { THEME_PRESETS, DEFAULT_SITE_SETTINGS } from "./config.js";
-import { escapeHtml, buildWaLink } from "./utils.js";
+import { escapeHtml, buildWaLink, normalizeImageUrl } from "./utils.js";
 
+const COLOR_MODE_STORAGE_KEY = "asix_color_mode";
 let currentSettings = { ...DEFAULT_SITE_SETTINGS };
 
 export function getSiteSettings() {
   return currentSettings;
+}
+
+export function getColorMode() {
+  return document.documentElement.dataset.colorMode === "light" ? "light" : "dark";
+}
+
+function syncColorModeButton(mode) {
+  const btn = document.getElementById("btnColorModeToggle");
+  if (!btn) return;
+  if (mode === "light") {
+    btn.textContent = "🌙";
+    btn.title = "Ganti ke Mode Gelap";
+    btn.setAttribute("aria-label", "Ganti ke Mode Gelap");
+  } else {
+    btn.textContent = "☀️";
+    btn.title = "Ganti ke Mode Terang";
+    btn.setAttribute("aria-label", "Ganti ke Mode Terang");
+  }
+}
+
+export function setColorMode(mode = "dark") {
+  const safeMode = mode === "light" ? "light" : "dark";
+  document.documentElement.dataset.colorMode = safeMode;
+  try {
+    localStorage.setItem(COLOR_MODE_STORAGE_KEY, safeMode);
+  } catch {}
+  syncColorModeButton(safeMode);
+  return safeMode;
+}
+
+export function toggleColorMode() {
+  return setColorMode(getColorMode() === "dark" ? "light" : "dark");
+}
+
+export function initColorMode() {
+  let saved = "dark";
+  try {
+    const val = localStorage.getItem(COLOR_MODE_STORAGE_KEY);
+    if (val === "light" || val === "dark") saved = val;
+  } catch {}
+  setColorMode(saved);
 }
 
 function hexToRgb(hex = "#f97316") {
@@ -37,9 +79,10 @@ export function getContrastInk(hexColor) {
 function updateDynamicFavicon(logoUrl, primaryHex) {
   const link = document.getElementById("dynamicFavicon");
   if (!link) return;
-  if (logoUrl) {
+  const normalizedLogo = normalizeImageUrl(logoUrl);
+  if (normalizedLogo) {
     link.type = "image/png";
-    link.href = logoUrl;
+    link.href = normalizedLogo;
     return;
   }
   const ink = getContrastInk(primaryHex);
@@ -64,7 +107,6 @@ function renderRunningText(items = []) {
     </div>
   `;
 
-  // Duplikasi 2x agar marquee looping mulus tanpa celah kosong
   track.innerHTML = groupHtml + groupHtml;
 }
 
@@ -72,8 +114,9 @@ function renderBrandChrome(settings) {
   const brand = settings.brand_name || "ASIX STUDIO";
   const waDisplay = settings.wa_number || "0851-1314-8357";
   const jam = settings.jam_layanan || "Senin - Minggu, 08.00 - 21.00 WIB";
-  const logoHtml = settings.logo_url
-    ? `<img src="${escapeHtml(settings.logo_url)}" alt="Logo ${escapeHtml(brand)}" />`
+  const logoSrc = normalizeImageUrl(settings.logo_url);
+  const logoHtml = logoSrc
+    ? `<img src="${escapeHtml(logoSrc)}" alt="Logo ${escapeHtml(brand)}" />`
     : `<span class="brand-logo-fallback">A6</span>`;
 
   const setText = (id, val) => {
@@ -128,8 +171,9 @@ export function applySiteTheme(settingsInput = {}) {
 
   const root = document.documentElement;
   root.dataset.theme = merged.theme_preset || "asix-orange-dark";
-  root.style.setProperty("--bg-base", preset.bgBase);
-  root.style.setProperty("--bg-elevated", preset.bgElevated);
+  // Set dark preset variables only, so html[data-color-mode="light"] cleanly overrides --bg-base
+  root.style.setProperty("--dark-bg-base", preset.bgBase);
+  root.style.setProperty("--dark-bg-elevated", preset.bgElevated);
   root.style.setProperty("--primary", primary);
   root.style.setProperty("--primary-rgb", `${pRgb.r}, ${pRgb.g}, ${pRgb.b}`);
   root.style.setProperty("--accent", accent);

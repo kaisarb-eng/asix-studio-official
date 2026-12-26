@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id" data-theme="asix-orange-dark">
+<html lang="id" data-theme="asix-orange-dark" data-color-mode="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -25,7 +25,7 @@
     <span class="ambient-orb orb-3"></span>
   </div>
 
-  <!-- 1. STICKY RUNNING TEXT (ALWAYS VISIBLE AT TOP) -->
+  <!-- 1. FIXED RUNNING TEXT (ALWAYS VISIBLE AT TOP ON ALL DEVICES) -->
   <div id="runningTextBar" class="running-bar" role="region" aria-label="Informasi Berjalan">
     <div class="running-glow"></div>
     <div class="running-viewport">
@@ -33,7 +33,7 @@
     </div>
   </div>
 
-  <!-- 2. STICKY MODERN FROSTED NAVBAR (DESKTOP & COMPACT TOPBAR MOBILE) -->
+  <!-- 2. FIXED MODERN FROSTED NAVBAR (DESKTOP & COMPACT TOPBAR MOBILE) -->
   <header id="siteHeader" class="site-header">
     <div class="container header-inner">
       <a href="#/" class="brand-link" data-route="home" aria-label="Beranda ASIX STUDIO">
@@ -59,6 +59,10 @@
 
       <!-- Right Action Area -->
       <div class="header-actions">
+        <button id="btnColorModeToggle" class="icon-btn mode-toggle-btn" type="button" aria-label="Ganti Mode Gelap / Terang" title="Ganti Mode Terang">
+          ☀️
+        </button>
+
         <button id="btnCartHeader" class="icon-btn cart-btn" type="button" aria-label="Keranjang Asix Store" title="Keranjang Asix Store">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
           <span id="cartBadge" class="cart-badge">0</span>
@@ -95,9 +99,10 @@
             </span>
             <div>
               <strong id="footerBrandName">ASIX STUDIO</strong>
-              <span class="verified-pill">✓ Resmi & Terverifikasi</span>
+              <span class="verified-pill">✓ Resmi &amp; Terverifikasi</span>
             </div>
           </div>
+          <div class="footer-tagline">✦ Asix Selalu Itu Keren</div>
           <p class="footer-desc">
             Ekosistem belajar AI, pembuatan web app modern, produk digital siap pakai, serta koleksi skill &amp; tools resmi dari ASIX STUDIO.
           </p>

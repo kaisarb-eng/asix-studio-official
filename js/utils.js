@@ -243,3 +243,113 @@ export function formatRichTextHtml(raw = "") {
   );
   return linked.replace(/\r?\n/g, "<br/>");
 }
+
+/**
+ * Mengubah URL gambar Google Drive lama menjadi URL thumbnail yang bisa dirender langsung di <img>,
+ * sementara URL Cloudinary atau URL gambar biasa dikembalikan apa adanya.
+ */
+export function normalizeImageUrl(url = "") {
+  const trimmed = String(url || "").trim();
+  if (!trimmed) return "";
+
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.hostname.toLowerCase().includes("drive.google.com")) {
+      const m = parsed.pathname.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+      const id = (m && m[1]) || parsed.searchParams.get("id");
+      if (id && /^[a-zA-Z0-9_-]+$/.test(id)) {
+        return `https://drive.google.com/thumbnail?id=${id}&sz=w1000`;
+      }
+    }
+  } catch {
+    return trimmed;
+  }
+
+  return trimmed;
+}
+
+/**
+ * Parser CSV standar RFC-4180 (mendukung teks multi-baris, tanda kutip ganda, BOM UTF-8, & CRLF).
+ */
+export function parseCsvText(rawText = "") {
+  let text = String(rawText || "");
+  if (text.charCodeAt(0) === 0xfeff) {
+    text = text.slice(1);
+  }
+
+  const rows = [];
+  let row = [];
+  let field = "";
+  let inQuotes = false;
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+
+    if (inQuotes) {
+      if (ch === '"') {
+        if (i + 1 < text.length && text[i + 1] === '"') {
+          field += '"';
+          i += 1;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        field += ch;
+      }
+    } else {
+      if (ch === '"' && field.length === 0) {
+        inQuotes = true;
+      } else if (ch === ",") {
+        row.push(field);
+        field = "";
+      } else if (ch === "\r") {
+        if (i + 1 < text.length && text[i + 1] === "\n") i += 1;
+        row.push(field);
+        rows.push(row);
+        row = [];
+        field = "";
+      } else if (ch === "\n") {
+        row.push(field);
+        rows.push(row);
+        row = [];
+        field = "";
+      } else {
+        field += ch;
+      }
+    }
+  }
+
+  if (field.length > 0 || row.length > 0) {
+    row.push(field);
+    rows.push(row);
+  }
+
+  const cleanRows = rows.filter((r) => r.some((cell) => String(cell).trim() !== ""));
+  if (cleanRows.length === 0) return { headers: [], records: [] };
+
+  const headers = cleanRows[0].map((h) => String(h).trim().toLowerCase());
+  const records = cleanRows.slice(1).map((r) => {
+    const obj = {};
+    headers.forEach((h, idx) => {
+      obj[h] = idx < r.length ? String(r[idx]).trim() : "";
+    });
+    return obj;
+  });
+
+  return { headers, records };
+}
+
+/**
+ * Format tanggal YYYY-MM-DD menjadi label Indonesia rapi (misal 25 Des 2026).
+ */
+export function formatDateIndo(dateStr = "") {
+  const s = String(dateStr || "").trim();
+  if (!s) return "";
+  const d = new Date(s.includes("T") ? s : `${s}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return s;
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric"
+  }).format(d);
+}

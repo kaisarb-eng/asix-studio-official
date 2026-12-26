@@ -6,8 +6,9 @@
 
 import { getSiteSettings } from "./theme.js";
 import { isActiveMember, isSuperAdmin, getAuthState } from "./auth.js";
-import { fetchPublicCollection } from "./firebase.js";
-import { escapeHtml, formatRupiah, extractYouTubeId, showToast } from "./utils.js";
+import { fetchPublicCollection, fetchContentsForUser } from "./firebase.js";
+import { escapeHtml, formatRupiah, extractYouTubeId, normalizeImageUrl, formatRichTextHtml, showToast } from "./utils.js";
+import { openTestimonialModal } from "./content.js";
 
 let showcaseTimer = null;
 let ytPlayerInstance = null;
@@ -187,6 +188,14 @@ function buildAnimatedHeadlineHtml(titleText, animType) {
   return escapeHtml(safeText);
 }
 
+function buildAsixTaglinePillHtml() {
+  const words = ["Asix", "Selalu", "Itu", "Keren"];
+  const inner = words
+    .map((w, i) => `<span class="tl-word" style="--ti:${i}">${w}</span>`)
+    .join(" ");
+  return `<span class="asix-tagline-badge" aria-label="Asix Selalu Itu Keren">✦ ${inner}</span>`;
+}
+
 function renderHeroSection(settings, counts) {
   const style = settings.hero_style || "split";
   const anim = settings.hero_animation || "wave-loop";
@@ -198,7 +207,7 @@ function renderHeroSection(settings, counts) {
       <section class="hero-section">
         <div class="container">
           <div class="hero-spotlight">
-            <span class="eyebrow-pill"><span class="pulse-dot"></span> Ekosistem Digital All-in-One</span>
+            <div class="hero-eyebrow-row"><span class="eyebrow-pill"><span class="pulse-dot"></span> ASIX STUDIO Official</span>${buildAsixTaglinePillHtml()}</div>
             <h1 class="hero-title anim-${escapeHtml(anim)}">${titleHtml}</h1>
             <p class="hero-subtitle">${subtitle}</p>
             <div class="hero-cta-row">
@@ -234,7 +243,7 @@ function renderHeroSection(settings, counts) {
         <div class="container">
           <div class="hero-bento">
             <div class="bento-main">
-              <span class="eyebrow-pill"><span class="pulse-dot"></span> ASIX STUDIO Official</span>
+              <div class="hero-eyebrow-row"><span class="eyebrow-pill"><span class="pulse-dot"></span> ASIX STUDIO Official</span>${buildAsixTaglinePillHtml()}</div>
               <h1 class="hero-title anim-${escapeHtml(anim)}">${titleHtml}</h1>
               <p class="hero-subtitle">${subtitle}</p>
               <div class="hero-cta-row">
@@ -261,7 +270,7 @@ function renderHeroSection(settings, counts) {
                 <span class="badge badge-member" style="width:fit-content;">✦ Sorotan Ekosistem</span>
                 <div style="margin-top:12px;">
                   <strong>1 Pintu: Academy, Store, Library &amp; Tools</strong>
-                  <small>Cepat (&lt; 0,5 detik), responsif di laptop &amp; HP, siap instal PWA.</small>
+                  <small>Belajar dari Nol • Akses Selamanya • Update Materi Rutin</small>
                 </div>
               </a>
             </div>
@@ -277,7 +286,7 @@ function renderHeroSection(settings, counts) {
       <div class="container">
         <div class="hero-split">
           <div>
-            <span class="eyebrow-pill"><span class="pulse-dot"></span> ASIX STUDIO Official</span>
+            <div class="hero-eyebrow-row"><span class="eyebrow-pill"><span class="pulse-dot"></span> ASIX STUDIO Official</span>${buildAsixTaglinePillHtml()}</div>
             <h1 class="hero-title anim-${escapeHtml(anim)}">${titleHtml}</h1>
             <p class="hero-subtitle">${subtitle}</p>
             <div class="hero-cta-row">
@@ -286,16 +295,16 @@ function renderHeroSection(settings, counts) {
             </div>
             <div class="hero-metrics">
               <div class="hero-metric">
-                <strong>&lt; 0,5 dtk</strong>
-                <span>Akses Super Cepat</span>
+                <strong>Belajar dari Nol</strong>
+                <span>Panduan langkah demi langkah</span>
               </div>
               <div class="hero-metric">
-                <strong>Google OAuth</strong>
-                <span>Login Aman Anti-Ribet</span>
+                <strong>Akses Selamanya</strong>
+                <span>Sekali daftar tanpa langganan</span>
               </div>
               <div class="hero-metric">
-                <strong>All-in-One</strong>
-                <span>Academy + Store + Tools</span>
+                <strong>Update Materi Rutin</strong>
+                <span>Kurikulum selalu diperbarui</span>
               </div>
             </div>
           </div>
@@ -400,8 +409,8 @@ function renderPromoVideoSection(settings) {
               ytId
                 ? `
                   <div id="ytPromoPlayer" data-ytid="${escapeHtml(ytId)}"></div>
-                  <button id="btnTogglePromoSound" class="sound-toggle-btn" type="button">
-                    🔇 Nyalakan Suara
+                  <button id="btnTogglePromoSound" class="sound-toggle-btn" type="button" aria-label="Nyalakan Suara" title="Nyalakan Suara">
+                    🔇
                   </button>
                 `
                 : `
@@ -495,18 +504,23 @@ async function mountYouTubePromoPlayer() {
       ytPlayerInstance.setVolume(100);
       ytPlayerInstance.playVideo();
       isMuted = false;
-      toggleBtn.textContent = "🔊 Matikan Suara";
+      toggleBtn.textContent = "🔊";
+      toggleBtn.title = "Matikan Suara";
+      toggleBtn.setAttribute("aria-label", "Matikan Suara");
     } else {
       ytPlayerInstance.mute();
       isMuted = true;
-      toggleBtn.textContent = "🔇 Nyalakan Suara";
+      toggleBtn.textContent = "🔇";
+      toggleBtn.title = "Nyalakan Suara";
+      toggleBtn.setAttribute("aria-label", "Nyalakan Suara");
     }
   });
 }
 
 function renderCoverHtml(coverUrl, fallbackIcon, fallbackLabel) {
-  if (coverUrl) {
-    return `<img src="${escapeHtml(coverUrl)}" alt="${escapeHtml(fallbackLabel)}" loading="lazy" />`;
+  const src = normalizeImageUrl(coverUrl);
+  if (src) {
+    return `<img src="${escapeHtml(src)}" alt="${escapeHtml(fallbackLabel)}" loading="lazy" />`;
   }
   return `
     <div class="cover-placeholder">
@@ -656,7 +670,7 @@ function renderContentStrip({ badge, title, subtitle, route, items, icon }) {
                   <div class="media-body">
                     <h3>${escapeHtml(item.judul)}</h3>
                     <p>${escapeHtml(item.ringkasan || "")}</p>
-                    <a href="#/${route}" class="btn btn-ghost btn-sm">Baca Selengkapnya →</a>
+                    <a href="#/${route}/${encodeURIComponent(item.id)}" class="btn btn-ghost btn-sm">Baca Selengkapnya →</a>
                   </div>
                 </article>
               `;
@@ -734,7 +748,7 @@ function renderFaqBlock(faqs) {
                   <span class="faq-chevron" aria-hidden="true">▾</span>
                 </button>
                 <div class="faq-answer">
-                  <div class="faq-answer-inner">${escapeHtml(f.jawaban)}</div>
+                  <div class="faq-answer-inner">${formatRichTextHtml(f.jawaban)}</div>
                 </div>
               </div>
             `)
@@ -764,7 +778,7 @@ export async function renderHomePage(mountEl) {
   const [modulsRaw, productsRaw, contentsRaw, testiRaw, faqsRaw] = await Promise.all([
     fetchPublicCollection("moduls"),
     fetchPublicCollection("products"),
-    fetchPublicCollection("contents", "akses", "publik"),
+    fetchContentsForUser(isActiveMember()),
     fetchPublicCollection("testimonials", "status", "terbit"),
     fetchPublicCollection("faqs")
   ]);
@@ -821,8 +835,8 @@ export async function renderHomePage(mountEl) {
     });
   });
 
-  // Tombol tulis testimoni (aktif penuh di Tahap 3)
+  // Tombol tulis testimoni aktif penuh
   document.getElementById("btnHomeWriteTesti")?.addEventListener("click", () => {
-    showToast("Form kirim testimoni member akan diaktifkan penuh pada Tahap 3.", "info");
+    openTestimonialModal();
   });
 }
