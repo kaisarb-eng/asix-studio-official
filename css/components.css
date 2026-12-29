@@ -2666,3 +2666,439 @@ html[data-color-mode="light"] .home-traffic-item strong {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* =============================================================================
+   V6.3 — MARQUEE KARTU BERJALAN (ASIX STORE & HASIL KARYA DI HOME)
+   ============================================================================= */
+
+.cards-marquee-wrap {
+  overflow: hidden;
+  padding: 6px 0 12px;
+  mask-image: linear-gradient(90deg, transparent, #000 3.5%, #000 96.5%, transparent);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 3.5%, #000 96.5%, transparent);
+}
+
+.cards-marquee-track {
+  display: flex;
+  align-items: stretch;
+  width: max-content;
+  will-change: transform;
+  animation: asixCardsScroll var(--cards-marquee-duration, 38s) linear infinite;
+}
+
+.cards-marquee-wrap:hover .cards-marquee-track,
+.cards-marquee-wrap:focus-within .cards-marquee-track,
+.cards-marquee-wrap:active .cards-marquee-track {
+  animation-play-state: paused;
+}
+
+.cards-marquee-group {
+  display: flex;
+  align-items: stretch;
+  gap: 18px;
+  padding-right: 18px;
+  flex-shrink: 0;
+}
+
+.cards-marquee-group .media-card {
+  width: 340px;
+  flex-shrink: 0;
+  height: 100%;
+}
+
+@keyframes asixCardsScroll {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+@media (max-width: 960px) {
+  .cards-marquee-group .media-card {
+    width: 300px;
+  }
+}
+
+@media (max-width: 640px) {
+  .cards-marquee-wrap {
+    mask-image: linear-gradient(90deg, transparent, #000 2%, #000 98%, transparent);
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 2%, #000 98%, transparent);
+  }
+
+  .cards-marquee-group {
+    gap: 14px;
+    padding-right: 14px;
+  }
+
+  .cards-marquee-group .media-card {
+    width: 278px;
+  }
+}
+
+@media (max-width: 359px) {
+  .cards-marquee-group .media-card {
+    width: 248px;
+  }
+}
+
+/* =============================================================================
+   V6.3 — FLOATING BAR BAWAH KERANJANG ASIX STORE (STICKY)
+   ============================================================================= */
+
+.floating-cart-root {
+  position: fixed;
+  left: 50%;
+  bottom: 18px;
+  transform: translateX(-50%);
+  width: min(560px, calc(100vw - 28px));
+  z-index: 970;
+  pointer-events: auto;
+  animation: floatingCartIn 0.22s ease-out;
+}
+
+.floating-cart-root[hidden] {
+  display: none !important;
+}
+
+@keyframes floatingCartIn {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+}
+
+.floating-cart-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px 10px 14px;
+  border-radius: 16px;
+  background: var(--surface-glass-strong);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid rgba(var(--primary-rgb), 0.5);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.06);
+}
+
+html[data-color-mode="light"] .floating-cart-bar {
+  box-shadow: 0 16px 34px rgba(15, 23, 42, 0.16), 0 0 0 1px rgba(var(--primary-rgb), 0.15);
+}
+
+.floating-cart-info {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 0;
+  flex: 1;
+  border: none;
+  background: transparent;
+  padding: 2px 0;
+  text-align: left;
+  cursor: pointer;
+}
+
+.floating-cart-icon {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  background: rgba(var(--primary-rgb), 0.16);
+  border: 1px solid rgba(var(--primary-rgb), 0.4);
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.floating-cart-count {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 10.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--bg-elevated);
+}
+
+.floating-cart-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+
+.floating-cart-meta small {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.floating-cart-total {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 800;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+html[data-color-mode="light"] .floating-cart-total {
+  color: var(--primary);
+}
+
+.floating-cart-cta {
+  flex-shrink: 0;
+  padding: 10px 16px;
+  font-size: 13px;
+  border-radius: 11px;
+}
+
+body.has-floating-cart .toast-root {
+  bottom: 92px;
+}
+
+@media (max-width: 1024px) {
+  .floating-cart-root {
+    bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 10px);
+    width: calc(100vw - 24px);
+  }
+
+  body.has-floating-cart .toast-root {
+    bottom: calc(var(--bottom-nav-height) + env(safe-area-inset-bottom) + 84px);
+  }
+}
+
+@media (max-width: 359px) {
+  .floating-cart-root {
+    width: calc(100vw - 16px);
+  }
+
+  .floating-cart-bar {
+    gap: 8px;
+    padding: 8px 9px 8px 10px;
+  }
+
+  .floating-cart-icon {
+    width: 33px;
+    height: 33px;
+    font-size: 16px;
+  }
+
+  .floating-cart-total {
+    font-size: 13.5px;
+  }
+
+  .floating-cart-meta small {
+    font-size: 10.5px;
+  }
+
+  .floating-cart-cta {
+    padding: 8px 10px;
+    font-size: 11.5px;
+  }
+}
+
+/* =============================================================================
+   V6.3 — GAMBAR MATERI ACADEMY (CLICK ZOOM LIGHTBOX) & PREVIEW EMBED HTML
+   ============================================================================= */
+
+.materi-image-wrap {
+  position: relative;
+  margin: 0 22px 18px;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-panel-inner);
+  cursor: zoom-in;
+  display: block;
+  width: calc(100% - 44px);
+  padding: 0;
+  text-align: center;
+}
+
+.materi-image-wrap.in-article {
+  margin: 0 0 18px;
+  width: 100%;
+}
+
+.materi-image-thumb {
+  width: 100%;
+  max-height: 460px;
+  object-fit: contain;
+  margin: 0 auto;
+  transition: transform 0.22s ease;
+}
+
+.materi-image-wrap:hover .materi-image-thumb {
+  transform: scale(1.015);
+}
+
+.materi-image-zoom-hint {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(7, 11, 20, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 700;
+  backdrop-filter: blur(8px);
+}
+
+.image-lightbox-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1260;
+  background: rgba(2, 6, 23, 0.9);
+  backdrop-filter: blur(10px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+}
+
+.image-lightbox-box {
+  position: relative;
+  max-width: min(1200px, 96vw);
+  max-height: 92dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.image-lightbox-img {
+  max-width: 100%;
+  max-height: 82dvh;
+  width: auto;
+  height: auto;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+  object-fit: contain;
+}
+
+.image-lightbox-caption {
+  color: #e2e8f0;
+  font-size: 13px;
+  text-align: center;
+}
+
+.image-lightbox-close {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(15, 23, 42, 0.85);
+  color: #ffffff;
+  font-size: 18px;
+  font-weight: 800;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.image-lightbox-close:hover {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+/* Interactive HTML Embed (iframe) */
+.html-embed-wrap {
+  display: flex;
+  flex-direction: column;
+  background: #020617;
+}
+
+.html-embed-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 14px;
+  background: rgba(15, 23, 42, 0.94);
+  border-bottom: 1px solid var(--border-glass);
+  font-size: 12.5px;
+  color: #e2e8f0;
+}
+
+.html-embed-toolbar-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.html-embed-toolbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.html-embed-frame {
+  width: 100%;
+  height: 540px;
+  border: 0;
+  background: #0e0f12;
+}
+
+.html-embed-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 9px 14px;
+  background: rgba(15, 23, 42, 0.88);
+  border-top: 1px solid var(--border-glass);
+  font-size: 12px;
+  color: #cbd5e1;
+}
+
+.materi-stage:fullscreen .html-embed-wrap {
+  width: 100%;
+  height: 94vh;
+}
+
+.materi-stage:fullscreen .html-embed-frame {
+  flex: 1;
+  height: auto;
+}
+
+@media (max-width: 820px) {
+  .materi-image-wrap {
+    margin: 0 14px 16px;
+    width: calc(100% - 28px);
+  }
+
+  .html-embed-frame {
+    height: 420px;
+  }
+}
