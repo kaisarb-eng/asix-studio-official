@@ -25,6 +25,7 @@ function persist() {
     localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(cartItems));
   } catch {}
   syncCartBadge();
+  syncFloatingCartBar();
   listeners.forEach((fn) => {
     try { fn(cartItems); } catch {}
   });
@@ -105,9 +106,79 @@ export function clearCart() {
   persist();
 }
 
+export function syncFloatingCartBar() {
+  const root = document.getElementById("floatingCartBarRoot");
+  if (!root) return;
+
+  const count = getCartCount();
+  const total = getCartTotal();
+  const routeHash = String(window.location.hash || "#/").trim().toLowerCase();
+  const onAdmin = routeHash.startsWith("#/admin");
+  const drawerOpen = Boolean(document.getElementById("cartDrawerRoot")?.firstElementChild);
+  const modalOpen =
+    Boolean(document.getElementById("globalModalRoot")?.firstElementChild) ||
+    Boolean(document.getElementById("imageLightboxOverlay")) ||
+    document.body.classList.contains("modal-open");
+  const moreSheet = document.getElementById("mobileMoreSheet");
+  const moreSheetOpen = Boolean(moreSheet && !moreSheet.hidden);
+
+  if (count <= 0 || onAdmin || drawerOpen || modalOpen || moreSheetOpen) {
+    root.hidden = true;
+    document.body.classList.remove("has-floating-cart");
+    return;
+  }
+
+  const labelItem = `${count} item di keranjang`;
+  const existingTotal = root.querySelector(".floating-cart-total");
+  const existingCount = root.querySelector(".floating-cart-count");
+  const existingMeta = root.querySelector(".floating-cart-meta small");
+
+  if (!root.hidden && existingTotal && existingCount && existingMeta) {
+    existingCount.textContent = String(count);
+    existingMeta.textContent = labelItem;
+    existingTotal.textContent = formatRupiah(total);
+    document.body.classList.add("has-floating-cart");
+    return;
+  }
+
+  root.innerHTML = `
+    <div class="floating-cart-bar" role="region" aria-label="Ringkasan Keranjang Asix Store">
+      <button type="button" class="floating-cart-info" id="btnFloatingCartOpen" title="Lihat isi keranjang">
+        <span class="floating-cart-icon" aria-hidden="true">
+          🛒
+          <span class="floating-cart-count">${count}</span>
+        </span>
+        <span class="floating-cart-meta">
+          <small>${escapeHtml(labelItem)}</small>
+          <span class="floating-cart-total">${formatRupiah(total)}</span>
+        </span>
+      </button>
+      <button type="button" class="btn btn-primary floating-cart-cta" id="btnFloatingCartCheckout">
+        Lanjut Checkout →
+      </button>
+    </div>
+  `;
+
+  root.hidden = false;
+  document.body.classList.add("has-floating-cart");
+
+  document.getElementById("btnFloatingCartOpen")?.addEventListener("click", openCartDrawer);
+  document.getElementById("btnFloatingCartCheckout")?.addEventListener("click", () => {
+    if (typeof checkoutHandler === "function") {
+      checkoutHandler();
+    } else {
+      window.location.hash = "#/store/checkout";
+    }
+  });
+}
+
+window.addEventListener("asix:modal-change", () => syncFloatingCartBar());
+window.addEventListener("hashchange", () => syncFloatingCartBar());
+
 export function closeCartDrawer() {
   const root = document.getElementById("cartDrawerRoot");
   if (root) root.innerHTML = "";
+  syncFloatingCartBar();
 }
 
 export function openCartDrawer() {
@@ -225,4 +296,6 @@ export function openCartDrawer() {
       window.location.hash = "#/store/checkout";
     }
   });
+
+  syncFloatingCartBar();
 }

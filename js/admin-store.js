@@ -5,7 +5,10 @@
 // 3. Kasir / POS Manual (Produk Store + Modul + Item Custom, Diskon, Struk 58mm)
 // =============================================================================
 
+import { APP_CONFIG } from "./config.js";
 import { getSiteSettings } from "./theme.js";
+
+const ADMIN_STORE_DOMAIN = String(APP_CONFIG.domain || "https://asix-studio.pages.dev").replace(/\/+$/, "");
 import {
   fetchAllProducts,
   saveProductDoc,
@@ -676,7 +679,7 @@ function openAdminOrderDetailModal(order, parentPanelEl) {
   const code = order.order_id || order.id;
   const st = ORDER_STATUS_META[order.status] || { label: order.status, cls: "pill-locked" };
   const proofUrl = normalizeImageUrl(order.bukti_url || "");
-  const trackUrl = `https://asix-studio-official.vercel.app/#/store/${encodeURIComponent(code)}`;
+  const trackUrl = `${ADMIN_STORE_DOMAIN}/#/store/${encodeURIComponent(code)}`;
 
   const waBuyerHref = order.pembeli_wa
     ? buildWaLink(
@@ -971,7 +974,7 @@ function paintPosQuickGrid(parentPanelEl) {
         nama: m.nama_modul || m.id,
         kategori: "Modul Academy",
         harga: Number(m.harga_promo) > 0 ? Number(m.harga_promo) : Number(m.harga_normal) || 0,
-        akses_url: `https://asix-studio-official.vercel.app/#/academy/${m.id}`
+        akses_url: `${ADMIN_STORE_DOMAIN}/#/academy/${m.id}`
       }))
     : storeAdminState.products.map((p) => ({
         product_id: p.id,

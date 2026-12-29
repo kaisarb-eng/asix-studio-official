@@ -155,7 +155,7 @@ const SAMPLE_TESTIMONIALS = [
 const SAMPLE_FAQS = [
   {
     pertanyaan: "Bagaimana cara mengakses kelas di Asix Academy?",
-    jawaban: "Pengunjung bisa melihat katalog kelas dan materi preview secara gratis. Untuk membuka seluruh materi penuh, silakan daftar kelas dan login menggunakan tombol Masuk dengan Google memakai email Gmail yang telah diaktifkan Admin."
+    jawaban: "Pengunjung bisa melihat katalog kelas dan materi preview secara gratis. Untuk membuka seluruh materi penuh, silakan daftar kelas dan login menggunakan tombol Masuk di pojok kanan atas memakai email Gmail yang telah diaktifkan Admin."
   },
   {
     pertanyaan: "Apakah saya perlu membuat password baru untuk login?",
@@ -595,9 +595,69 @@ function renderModulsBlock(moduls) {
   `;
 }
 
+function buildCardsMarqueeHtml(cardsHtmlList = []) {
+  if (cardsHtmlList.length < 2) {
+    return `<div class="cards-grid-3">${cardsHtmlList.join("")}</div>`;
+  }
+  // Pastikan tiap separuh lintasan minimal 4 kartu agar tidak muncul ruang kosong di layar lebar
+  const repeats = Math.max(1, Math.ceil(4 / cardsHtmlList.length));
+  const halfItems = [];
+  for (let i = 0; i < repeats; i++) {
+    halfItems.push(...cardsHtmlList);
+  }
+  const durationSec = Math.max(24, Math.round((halfItems.length * 358) / 52));
+  const groupHtml = halfItems.join("");
+
+  return `
+    <div class="cards-marquee-wrap">
+      <div class="cards-marquee-track" style="--cards-marquee-duration:${durationSec}s;">
+        <div class="cards-marquee-group">${groupHtml}</div>
+        <div class="cards-marquee-group" aria-hidden="true">${groupHtml}</div>
+      </div>
+    </div>
+  `;
+}
+
 function renderStoreBlock(products) {
-  const list = (products.length > 0 ? products : SAMPLE_PRODUCTS).slice(0, 6);
+  const list = (products.length > 0 ? products : SAMPLE_PRODUCTS).slice(0, 12);
   const usingSample = products.length === 0;
+
+  const cards = list.map((p) => {
+    const isExt = !usingSample && p.checkout_mode === "external" && Boolean(p.external_url);
+    const detailHref = usingSample ? "#/store" : `#/store/${encodeURIComponent(p.id)}`;
+    return `
+      <article class="media-card">
+        <div class="media-cover">
+          ${renderCoverHtml(p.cover_url, "⚡", p.nama)}
+          <div class="cover-badges">
+            <span class="badge badge-member">${escapeHtml(p.kategori || "Produk Digital")}</span>
+          </div>
+        </div>
+        <div class="media-body">
+          <h3>${escapeHtml(p.nama)}</h3>
+          <p>${escapeHtml((p.deskripsi || "Produk digital resmi ASIX STUDIO.").slice(0, 140))}${(p.deskripsi || "").length > 140 ? "…" : ""}</p>
+          <div class="price-row">
+            ${
+              Number(p.harga_normal) > 0 && Number(p.harga_promo) > 0 && Number(p.harga_promo) < Number(p.harga_normal)
+                ? `<span class="price-strike">${formatRupiah(p.harga_normal)}</span>
+                   <span class="price-now">${formatRupiah(p.harga_promo)}</span>`
+                : `<span class="price-now">${Number(p.harga_promo || p.harga_normal) > 0 ? formatRupiah(p.harga_promo || p.harga_normal) : "Gratis"}</span>`
+            }
+          </div>
+          <div class="content-card-actions">
+            <a href="${detailHref}" class="btn btn-secondary btn-sm">Detail</a>
+            ${
+              usingSample
+                ? `<a href="#/store" class="btn btn-primary btn-sm">Buka Store →</a>`
+                : isExt
+                  ? `<a href="${escapeHtml(p.external_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">Beli ↗</a>`
+                  : `<button type="button" class="btn btn-primary btn-sm" data-home-add-cart="${escapeHtml(p.id)}">+ Keranjang</button>`
+            }
+          </div>
+        </div>
+      </article>
+    `;
+  });
 
   return `
     <section class="home-section">
@@ -611,52 +671,36 @@ function renderStoreBlock(products) {
           <a href="#/store" class="btn btn-secondary btn-sm">Buka Asix Store →</a>
         </div>
 
-        <div class="cards-grid-3">
-          ${list
-            .map((p) => {
-              const isExt = !usingSample && p.checkout_mode === "external" && Boolean(p.external_url);
-              const detailHref = usingSample ? "#/store" : `#/store/${encodeURIComponent(p.id)}`;
-              return `
-                <article class="media-card">
-                  <div class="media-cover">
-                    ${renderCoverHtml(p.cover_url, "⚡", p.nama)}
-                    <div class="cover-badges">
-                      <span class="badge badge-member">${escapeHtml(p.kategori || "Produk Digital")}</span>
-                    </div>
-                  </div>
-                  <div class="media-body">
-                    <h3>${escapeHtml(p.nama)}</h3>
-                    <p>${escapeHtml((p.deskripsi || "Produk digital resmi ASIX STUDIO.").slice(0, 140))}${(p.deskripsi || "").length > 140 ? "…" : ""}</p>
-                    <div class="price-row">
-                      ${
-                        Number(p.harga_normal) > 0 && Number(p.harga_promo) > 0 && Number(p.harga_promo) < Number(p.harga_normal)
-                          ? `<span class="price-strike">${formatRupiah(p.harga_normal)}</span>
-                             <span class="price-now">${formatRupiah(p.harga_promo)}</span>`
-                          : `<span class="price-now">${Number(p.harga_promo || p.harga_normal) > 0 ? formatRupiah(p.harga_promo || p.harga_normal) : "Gratis"}</span>`
-                      }
-                    </div>
-                    <div class="content-card-actions">
-                      <a href="${detailHref}" class="btn btn-secondary btn-sm">Detail</a>
-                      ${
-                        usingSample
-                          ? `<a href="#/store" class="btn btn-primary btn-sm">Buka Store →</a>`
-                          : isExt
-                            ? `<a href="${escapeHtml(p.external_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">Beli ↗</a>`
-                            : `<button type="button" class="btn btn-primary btn-sm" data-home-add-cart="${escapeHtml(p.id)}">+ Keranjang</button>`
-                      }
-                    </div>
-                  </div>
-                </article>
-              `;
-            })
-            .join("")}
-        </div>
+        ${buildCardsMarqueeHtml(cards)}
       </div>
     </section>
   `;
 }
 
-function renderContentStrip({ badge, title, subtitle, route, items, icon }) {
+function renderContentStrip({ badge, title, subtitle, route, items, icon, marquee = false }) {
+  const limit = marquee ? 12 : 3;
+  const cards = items.slice(0, limit).map((item) => {
+    const isMemberOnly = item.akses === "member_only";
+    return `
+      <article class="media-card">
+        <div class="media-cover">
+          ${renderCoverHtml(item.cover_url, icon, item.judul)}
+          <div class="cover-badges">
+            <span class="badge">${escapeHtml(item.kategori || "Info")}</span>
+            <span class="badge ${isMemberOnly ? "badge-member" : "badge-public"}">
+              ${isMemberOnly ? "🔒 Khusus Member" : "🌐 Publik"}
+            </span>
+          </div>
+        </div>
+        <div class="media-body">
+          <h3>${escapeHtml(item.judul)}</h3>
+          <p>${escapeHtml(item.ringkasan || "")}</p>
+          <a href="#/${route}/${encodeURIComponent(item.id)}" class="btn btn-ghost btn-sm">Baca Selengkapnya →</a>
+        </div>
+      </article>
+    `;
+  });
+
   return `
     <section class="home-section">
       <div class="container">
@@ -668,32 +712,7 @@ function renderContentStrip({ badge, title, subtitle, route, items, icon }) {
           </div>
           <a href="#/${route}" class="btn btn-secondary btn-sm">Lihat Semua →</a>
         </div>
-        <div class="cards-grid-3">
-          ${items
-            .slice(0, 3)
-            .map((item) => {
-              const isMemberOnly = item.akses === "member_only";
-              return `
-                <article class="media-card">
-                  <div class="media-cover">
-                    ${renderCoverHtml(item.cover_url, icon, item.judul)}
-                    <div class="cover-badges">
-                      <span class="badge">${escapeHtml(item.kategori || "Info")}</span>
-                      <span class="badge ${isMemberOnly ? "badge-member" : "badge-public"}">
-                        ${isMemberOnly ? "🔒 Khusus Member" : "🌐 Publik"}
-                      </span>
-                    </div>
-                  </div>
-                  <div class="media-body">
-                    <h3>${escapeHtml(item.judul)}</h3>
-                    <p>${escapeHtml(item.ringkasan || "")}</p>
-                    <a href="#/${route}/${encodeURIComponent(item.id)}" class="btn btn-ghost btn-sm">Baca Selengkapnya →</a>
-                  </div>
-                </article>
-              `;
-            })
-            .join("")}
-        </div>
+        ${marquee ? buildCardsMarqueeHtml(cards) : `<div class="cards-grid-3">${cards.join("")}</div>`}
       </div>
     </section>
   `;
@@ -857,7 +876,8 @@ export async function renderHomePage(mountEl) {
       subtitle: "Referensi karya member, jadikan inspirasi untuk memulai berkarya.",
       route: "library",
       items: libraryItems.length > 0 ? libraryItems : SAMPLE_LIBRARY,
-      icon: "📚"
+      icon: "📚",
+      marquee: true
     })}
     ${renderContentStrip({
       badge: "📰 Asix Today",

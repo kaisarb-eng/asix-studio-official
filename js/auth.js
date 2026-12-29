@@ -10,6 +10,7 @@ import {
   logoutGoogle
 } from "./firebase.js";
 import { getSiteSettings } from "./theme.js";
+import { openCartDrawer } from "./cart.js";
 import { trackEvent, trackSessionVisit } from "./analytics.js";
 import { escapeHtml, showToast, openModal, closeModal, buildWaLink } from "./utils.js";
 
@@ -108,17 +109,93 @@ export async function triggerLogout() {
   notifyAuthListeners();
 }
 
+const DEFAULT_JOIN_URL = "https://lynk.id/asix_studio";
+
+function sanitizeJoinUrl(rawUrl = "") {
+  const trimmed = String(rawUrl || "").trim();
+  if (!trimmed) return DEFAULT_JOIN_URL;
+  if (/^(javascript|data|vbscript):/i.test(trimmed)) return DEFAULT_JOIN_URL;
+  try {
+    const withProto = /^https?:\/\//i.test(trimmed)
+      ? trimmed
+      : trimmed.includes(".") && !trimmed.includes(" ")
+        ? `https://${trimmed}`
+        : "";
+    if (!withProto) return DEFAULT_JOIN_URL;
+    const parsed = new URL(withProto);
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      return parsed.href;
+    }
+  } catch {}
+  return DEFAULT_JOIN_URL;
+}
+
+function buildJoinTarget(settings) {
+  const mode = ["external", "cart", "academy", "wa"].includes(settings?.join_mode)
+    ? settings.join_mode
+    : "external";
+  const brand = settings?.brand_name || "ASIX STUDIO";
+
+  if (mode === "cart") {
+    return { mode, type: "button", label: "Keranjang Store" };
+  }
+  if (mode === "academy") {
+    return { mode, type: "hash", href: "#/academy", label: "Katalog Academy" };
+  }
+  if (mode === "wa") {
+    const waHref = buildWaLink(
+      settings?.wa_number || "0851-1314-8357",
+      `Halo Admin ${brand}, saya tertarik bergabung bersama Asix Academy / ${brand}.`
+    );
+    return { mode, type: "external", href: waHref, label: "WhatsApp Admin" };
+  }
+  return {
+    mode: "external",
+    type: "external",
+    href: sanitizeJoinUrl(settings?.join_url),
+    label: "Lynk.id / Link Join"
+  };
+}
+
+export function refreshAuthHeader() {
+  renderAuthHeader();
+}
+
 function renderAuthHeader() {
   const slot = document.getElementById("authHeaderSlot");
   if (!slot) return;
 
   if (!authState.member) {
+    const settings = getSiteSettings();
+    const joinTarget = buildJoinTarget(settings);
+
+    const joinHtml = joinTarget.type === "button"
+      ? `<button id="btnJoinHeader" class="btn-join-pill" type="button">Join</button>`
+      : joinTarget.type === "hash"
+        ? `<a id="btnJoinHeader" class="btn-join-pill" href="${escapeHtml(joinTarget.href)}">Join</a>`
+        : `<a id="btnJoinHeader" class="btn-join-pill" href="${escapeHtml(joinTarget.href)}" target="_blank" rel="noopener noreferrer">Join</a>`;
+
     slot.innerHTML = `
-      <button id="btnLoginHeader" class="btn btn-primary btn-sm btn-google" type="button">
-        <span class="g-dot" aria-hidden="true">G</span>
-        <span>Masuk dengan Google</span>
-      </button>
+      <div class="header-auth-pair">
+        ${joinHtml}
+        <button id="btnLoginHeader" class="btn-masuk-mini" type="button" title="Masuk dengan Google (Khusus Member &amp; Admin)">
+          <span class="g-dot masuk-g-dot" aria-hidden="true">G</span>
+          <span>Masuk</span>
+        </button>
+      </div>
     `;
+
+    document.getElementById("btnJoinHeader")?.addEventListener("click", () => {
+      trackEvent({
+        type: "join_click",
+        targetId: joinTarget.mode,
+        targetLabel: `Klik Join (${joinTarget.label})`,
+        member: authState.member
+      });
+      if (joinTarget.type === "button") {
+        openCartDrawer();
+      }
+    });
     document.getElementById("btnLoginHeader")?.addEventListener("click", triggerGoogleLogin);
     return;
   }

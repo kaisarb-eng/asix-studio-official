@@ -145,6 +145,23 @@ export function showToast(message, type = "info", duration = 3600) {
 }
 
 let activeEscHandler = null;
+let activeLightboxEscHandler = null;
+
+function notifyModalChange(open) {
+  document.body?.classList.toggle("modal-open", Boolean(open));
+  try {
+    window.dispatchEvent(new CustomEvent("asix:modal-change", { detail: { open: Boolean(open) } }));
+  } catch {}
+}
+
+function clearModalDomOnly() {
+  if (activeEscHandler) {
+    document.removeEventListener("keydown", activeEscHandler);
+    activeEscHandler = null;
+  }
+  const root = document.getElementById("globalModalRoot");
+  if (root) root.innerHTML = "";
+}
 
 /**
  * Modal global reusable (mendukung size: "md" | "lg" & tombol ESC).
@@ -153,7 +170,7 @@ export function openModal({ title = "Informasi", bodyHtml = "", footerHtml = "",
   const root = document.getElementById("globalModalRoot");
   if (!root) return { close: () => {} };
 
-  closeModal();
+  clearModalDomOnly();
 
   const sizeClass = size === "lg" ? "modal-lg" : "";
 
@@ -174,7 +191,9 @@ export function openModal({ title = "Informasi", bodyHtml = "", footerHtml = "",
   const closeBtn = document.getElementById("btnCloseGlobalModal");
 
   activeEscHandler = (e) => {
-    if (e.key === "Escape") closeModal();
+    if (e.key === "Escape" && !document.getElementById("imageLightboxOverlay")) {
+      closeModal();
+    }
   };
   document.addEventListener("keydown", activeEscHandler);
 
@@ -183,16 +202,63 @@ export function openModal({ title = "Informasi", bodyHtml = "", footerHtml = "",
     if (e.target === overlay) closeModal();
   });
 
+  notifyModalChange(true);
   return { close: closeModal };
 }
 
 export function closeModal() {
-  if (activeEscHandler) {
-    document.removeEventListener("keydown", activeEscHandler);
-    activeEscHandler = null;
+  clearModalDomOnly();
+  notifyModalChange(Boolean(document.getElementById("imageLightboxOverlay")));
+}
+
+/**
+ * Lightbox perbesar gambar (dipakai untuk gambar materi Asix Academy).
+ */
+export function openImageLightbox(imageUrl, caption = "") {
+  const src = normalizeImageUrl(imageUrl);
+  if (!src) return;
+
+  closeImageLightbox();
+
+  const overlay = document.createElement("div");
+  overlay.id = "imageLightboxOverlay";
+  overlay.className = "image-lightbox-overlay";
+  overlay.setAttribute("role", "dialog");
+  overlay.setAttribute("aria-modal", "true");
+  overlay.setAttribute("aria-label", caption || "Pratinjau Gambar");
+
+  overlay.innerHTML = `
+    <button type="button" class="image-lightbox-close" id="btnCloseImageLightbox" aria-label="Tutup Gambar">✕</button>
+    <div class="image-lightbox-box">
+      <img class="image-lightbox-img" src="${escapeHtml(src)}" alt="${escapeHtml(caption || "Gambar Materi")}" />
+      ${caption ? `<div class="image-lightbox-caption">${escapeHtml(caption)}</div>` : ""}
+    </div>
+  `;
+
+  document.body.appendChild(overlay);
+
+  activeLightboxEscHandler = (e) => {
+    if (e.key === "Escape") closeImageLightbox();
+  };
+  document.addEventListener("keydown", activeLightboxEscHandler);
+
+  overlay.addEventListener("click", (e) => {
+    if (e.target === overlay) closeImageLightbox();
+  });
+  document.getElementById("btnCloseImageLightbox")?.addEventListener("click", closeImageLightbox);
+
+  notifyModalChange(true);
+}
+
+export function closeImageLightbox() {
+  if (activeLightboxEscHandler) {
+    document.removeEventListener("keydown", activeLightboxEscHandler);
+    activeLightboxEscHandler = null;
   }
-  const root = document.getElementById("globalModalRoot");
-  if (root) root.innerHTML = "";
+  const existing = document.getElementById("imageLightboxOverlay");
+  if (existing) existing.remove();
+  const hasModal = Boolean(document.getElementById("globalModalRoot")?.firstElementChild);
+  notifyModalChange(hasModal);
 }
 
 /**

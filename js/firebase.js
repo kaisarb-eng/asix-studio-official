@@ -295,6 +295,14 @@ export async function saveMateriDoc(materiId, data, isNew = false, skipSync = fa
     updated_at: serverTimestamp()
   };
 
+  // Jaga kompatibilitas penuh dengan import CSV lama (tidak menimpa field yang tidak dikirim)
+  if (data.image_url !== undefined) {
+    payload.image_url = String(data.image_url || "").trim();
+  }
+  if (data.embed_html !== undefined) {
+    payload.embed_html = Boolean(data.embed_html);
+  }
+
   if (isNew) {
     payload.created_at = serverTimestamp();
   }

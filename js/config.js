@@ -5,10 +5,10 @@
 export const APP_CONFIG = {
   brandName: "ASIX STUDIO",
   appTitle: "ASIX STUDIO Official",
-  domain: "https://asix-studio-official.vercel.app",
+  domain: "https://asix-studio.pages.dev",
   whatsappDisplay: "0851-1314-8357",
   whatsappNumber: "6285113148357",
-  version: "2.0.2-v6.2"
+  version: "2.0.3-v6.3"
 };
 
 export const FIREBASE_CONFIG = {
@@ -87,5 +87,7 @@ export const DEFAULT_SITE_SETTINGS = {
   qris_url: "",
   bank_info: "",
   show_traffic_home: false,
-  traffic_offset: 0
+  traffic_offset: 0,
+  join_mode: "external",
+  join_url: "https://lynk.id/asix_studio"
 };

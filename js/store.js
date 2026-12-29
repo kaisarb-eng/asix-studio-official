@@ -4,7 +4,11 @@
 // + Upload Bukti Cloudinary + Konfirmasi WA Otomatis), Lacak Pesanan & Invoice A4
 // =============================================================================
 
+import { APP_CONFIG } from "./config.js";
 import { getSiteSettings } from "./theme.js";
+
+const STORE_BASE_DOMAIN = String(APP_CONFIG.domain || "https://asix-studio.pages.dev").replace(/\/+$/, "");
+const STORE_DOMAIN_HOST = STORE_BASE_DOMAIN.replace(/^https?:\/\//i, "");
 import { trackEvent } from "./analytics.js";
 import { isActiveMember, isSuperAdmin, getAuthState } from "./auth.js";
 import {
@@ -1005,13 +1009,13 @@ export function buildThermalWaText(order, includeTrackLink = true) {
 
   lines.push(sep);
   lines.push(centerThermalText("Terima kasih!", W));
-  lines.push(centerThermalText("asix-studio-official.vercel.app", W));
+  lines.push(centerThermalText(STORE_DOMAIN_HOST, W));
 
   const codeBlock = "```\n" + lines.join("\n") + "\n```";
 
   if (!includeTrackLink) return codeBlock;
 
-  const trackUrl = `https://asix-studio-official.vercel.app/#/store/${encodeURIComponent(code)}`;
+  const trackUrl = `${STORE_BASE_DOMAIN}/#/store/${encodeURIComponent(code)}`;
   return [
     codeBlock,
     "",
@@ -1074,7 +1078,7 @@ export function downloadOrderReceiptPng(order) {
 
     rows.push({ type: "dash" });
     rows.push({ type: "center", text: "Terima kasih!", size: 20 });
-    rows.push({ type: "centerBold", text: "asix-studio-official.vercel.app", size: 19 });
+    rows.push({ type: "centerBold", text: STORE_DOMAIN_HOST, size: 19 });
 
     const W = 640;
     const padX = 42;
@@ -1302,7 +1306,7 @@ export function printOrderInvoiceA4(order) {
 
     <div class="inv-foot">
       <span>Terima kasih telah berbelanja di ${escapeHtml(settings.brand_name)} Official.</span>
-      <span>asix-studio-official.vercel.app</span>
+      <span>${escapeHtml(STORE_DOMAIN_HOST)}</span>
     </div>
   </div>
   <script>
@@ -1417,7 +1421,7 @@ export function printOrderReceipt58mm(order) {
     ${order.catatan ? `<div class="line"></div><div>Catatan: ${escapeHtml(order.catatan)}</div>` : ""}
     <div class="line"></div>
     <div class="center">Terima kasih!</div>
-    <div class="center" style="font-size:10px;">asix-studio-official.vercel.app</div>
+    <div class="center" style="font-size:10px;">${escapeHtml(STORE_DOMAIN_HOST)}</div>
   </div>
   <script>
     document.getElementById("btnPrintThermalNow").addEventListener("click", function () {

@@ -4,12 +4,12 @@
 
 import { fetchSiteSettings } from "./firebase.js";
 import { applySiteTheme, initColorMode, toggleColorMode } from "./theme.js";
-import { initAuthObserver, subscribeAuth, getAuthState, isSuperAdmin, triggerGoogleLogin } from "./auth.js";
+import { initAuthObserver, subscribeAuth, getAuthState, isSuperAdmin, triggerGoogleLogin, refreshAuthHeader } from "./auth.js";
 import { trackSessionVisit } from "./analytics.js";
 import { renderHomePage, cleanupHomeView } from "./home.js";
 import { renderAcademyPage } from "./academy.js";
 import { renderStorePage } from "./store.js";
-import { syncCartBadge, openCartDrawer } from "./cart.js";
+import { syncCartBadge, syncFloatingCartBar, openCartDrawer } from "./cart.js";
 import { renderContentPanel } from "./content.js";
 import { renderAdminPage } from "./admin.js";
 import { renderQrPage, renderFooterMiniQr } from "./qr.js";
@@ -42,6 +42,7 @@ function closeMoreSheet() {
   if (sheet) sheet.hidden = true;
   if (backdrop) backdrop.hidden = true;
   if (btn) btn.setAttribute("aria-expanded", "false");
+  syncFloatingCartBar();
 }
 
 function toggleMoreSheet() {
@@ -53,6 +54,7 @@ function toggleMoreSheet() {
   sheet.hidden = !willOpen;
   backdrop.hidden = !willOpen;
   if (btn) btn.setAttribute("aria-expanded", String(willOpen));
+  syncFloatingCartBar();
 }
 
 async function handleRouteChange() {
@@ -64,6 +66,7 @@ async function handleRouteChange() {
   if (!mainEl) return;
 
   updateActiveNavIndicators(route);
+  syncFloatingCartBar();
   window.scrollTo({ top: 0, behavior: "instant" });
 
   switch (route) {
@@ -133,6 +136,7 @@ async function bootstrapApp() {
   initColorMode();
   applySiteTheme();
   syncCartBadge();
+  syncFloatingCartBar();
   renderFooterMiniQr();
   bindGlobalChromeEvents();
 
@@ -142,9 +146,11 @@ async function bootstrapApp() {
   ]);
 
   applySiteTheme(settings);
+  refreshAuthHeader();
   trackSessionVisit(getAuthState().member);
 
   await handleRouteChange();
+  syncFloatingCartBar();
   window.addEventListener("hashchange", handleRouteChange);
 
   // Re-render halaman aktif bila status login berubah

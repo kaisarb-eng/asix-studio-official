@@ -26,7 +26,8 @@ import {
   showToast,
   normalizeImageUrl,
   openModal,
-  closeModal
+  closeModal,
+  openImageLightbox
 } from "./utils.js";
 
 const TIPE_META = {
@@ -34,8 +35,72 @@ const TIPE_META = {
   drive: { label: "Drive Preview", icon: "📁" },
   file: { label: "File Unduhan", icon: "📥" },
   link: { label: "Tools / Link", icon: "🔗" },
+  html: { label: "HTML Interaktif", icon: "🧩" },
   teks: { label: "Artikel / Teks", icon: "📝" }
 };
+
+function sanitizeMateriUrl(rawUrl = "") {
+  const trimmed = String(rawUrl || "").trim();
+  if (!trimmed) return "";
+  if (/^(javascript|data|vbscript):/i.test(trimmed)) return "";
+  if (trimmed.startsWith("/") || trimmed.startsWith("./") || trimmed.startsWith("../")) {
+    return trimmed;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol === "http:" || parsed.protocol === "https:") {
+      return parsed.href;
+    }
+  } catch {
+    return "";
+  }
+  return "";
+}
+
+function isLocalHtmlPath(rawUrl = "") {
+  const safe = sanitizeMateriUrl(rawUrl);
+  if (!safe) return false;
+  try {
+    const parsed = new URL(safe, window.location.href);
+    const sameOrigin = parsed.origin === window.location.origin;
+    return sameOrigin && /\.html?$/i.test(parsed.pathname);
+  } catch {
+    return /\.html?(\?|#|$)/i.test(safe);
+  }
+}
+
+function isCrossOriginUrl(rawUrl = "") {
+  const safe = sanitizeMateriUrl(rawUrl);
+  if (!safe) return false;
+  try {
+    const parsed = new URL(safe, window.location.href);
+    return parsed.origin !== window.location.origin;
+  } catch {
+    return false;
+  }
+}
+
+function shouldRenderHtmlEmbed(mat) {
+  if (!mat || !sanitizeMateriUrl(mat.url)) return false;
+  if (mat.tipe === "html") return mat.embed_html !== false;
+  if (mat.embed_html === true) return true;
+  if (mat.tipe === "link" && mat.embed_html === undefined && isLocalHtmlPath(mat.url)) {
+    return true;
+  }
+  return false;
+}
+
+function buildMateriImageHtml(mat, inArticle = false) {
+  const imgSrc = normalizeImageUrl(mat?.image_url || "");
+  if (!imgSrc) return "";
+  const extraClass = inArticle ? " in-article" : "";
+  return `
+    <button type="button" class="materi-image-wrap${extraClass}" data-zoom-img="${escapeHtml(imgSrc)}" data-zoom-cap="${escapeHtml(mat.judul || "Gambar Materi")}" aria-label="Perbesar gambar ${escapeHtml(mat.judul || "materi")}">
+      <img class="materi-image-thumb" src="${escapeHtml(imgSrc)}" alt="Gambar ${escapeHtml(mat.judul || "materi")}" loading="lazy" />
+      <span class="materi-image-zoom-hint">🔍 Klik untuk perbesar</span>
+    </button>
+  `;
+}
 
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -652,7 +717,7 @@ async function renderClassroomView(mountEl, modul) {
             }
             <button type="button" id="btnFullscreenStage" class="stage-icon-btn" title="Layar Penuh" aria-label="Layar Penuh">⛶</button>
             ${
-              mat.url
+              sanitizeMateriUrl(mat.url)
                 ? `<button type="button" id="btnOpenNewTab" class="stage-icon-btn" title="Buka di Tab Baru" aria-label="Buka di Tab Baru">↗</button>`
                 : ""
             }
@@ -664,11 +729,14 @@ async function renderClassroomView(mountEl, modul) {
             <div class="classroom-badges-inline" style="margin-bottom:6px;">
               <span class="code-chip">${escapeHtml(mat.bagian || "Bab Utama")}</span>
               <span class="badge">${meta.icon} ${escapeHtml(meta.label)}</span>
+              ${shouldRenderHtmlEmbed(mat) && mat.tipe !== "html" ? `<span class="badge badge-member">🧩 Embed Interaktif</span>` : ""}
               ${mat.is_preview ? `<span class="badge badge-member">🌐 Preview Publik</span>` : ""}
             </div>
             <h2 class="materi-active-title">${escapeHtml(mat.judul)}</h2>
           </div>
         </div>
+
+        ${mat.tipe !== "teks" ? buildMateriImageHtml(mat, false) : ""}
 
         ${
           mat.tipe !== "teks" && mat.deskripsi
@@ -719,8 +787,8 @@ async function renderClassroomView(mountEl, modul) {
       }
     });
 
-    // Tombol Layar Penuh
-    document.getElementById("btnFullscreenStage")?.addEventListener("click", () => {
+    // Helper Layar Penuh Stage
+    const toggleStageFullscreen = () => {
       const stage = document.getElementById("materiStageContainer");
       if (!stage) return;
       if (document.fullscreenElement) {
@@ -729,15 +797,26 @@ async function renderClassroomView(mountEl, modul) {
         stage.requestFullscreen().catch(() => {
           showToast("Browser tidak mendukung layar penuh di area ini.", "info");
         });
+      } else {
+        showToast("Browser tidak mendukung layar penuh di area ini.", "info");
       }
-    });
+    };
+
+    // Tombol Layar Penuh (bar bawah & toolbar embed HTML)
+    document.getElementById("btnFullscreenStage")?.addEventListener("click", toggleStageFullscreen);
+    document.getElementById("btnEmbedFullscreen")?.addEventListener("click", toggleStageFullscreen);
 
     // Tombol Buka di Tab Baru (pakai konfirmasi bila tipe file)
     document.getElementById("btnOpenNewTab")?.addEventListener("click", () => {
+      const safeUrl = sanitizeMateriUrl(mat.url);
+      if (!safeUrl) {
+        showToast("Tautan materi tidak valid atau belum tersedia.", "error");
+        return;
+      }
       if (mat.tipe === "file") {
         openFileDownloadConfirmModal(mat);
       } else {
-        window.open(mat.url, "_blank", "noopener,noreferrer");
+        window.open(safeUrl, "_blank", "noopener,noreferrer");
       }
     });
 
@@ -811,6 +890,24 @@ async function renderClassroomView(mountEl, modul) {
         showToast("Gagal menyalin teks.", "info");
       }
     });
+
+    // 4. Klik gambar materi untuk perbesar (Lightbox)
+    playerPaneEl.querySelectorAll("[data-zoom-img]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        openImageLightbox(btn.dataset.zoomImg, btn.dataset.zoomCap || mat.judul || "Gambar Materi");
+      });
+    });
+
+    // 5. Fallback otomatis bila iframe HTML memicu event error
+    const htmlIframe = document.getElementById("materiHtmlIframe");
+    if (htmlIframe) {
+      htmlIframe.addEventListener("error", () => {
+        const fbMsg = document.getElementById("htmlEmbedFallbackMsg");
+        if (fbMsg) {
+          fbMsg.textContent = "Tautan ini gagal dimuat di layar kecil atau menolak embed. Silakan buka di tab baru.";
+        }
+      });
+    }
   }
 
   paintTopAndSidebar();
@@ -818,11 +915,70 @@ async function renderClassroomView(mountEl, modul) {
 }
 
 // =============================================================================
-// BUILDER PEMUTAR 5 TIPE MATERI (VIDEO, DRIVE, FILE, LINK, TEKS)
+// BUILDER PEMUTAR 6 TIPE MATERI (VIDEO, DRIVE, FILE, LINK, HTML EMBED, TEKS)
 // =============================================================================
 
 function buildMaterialStageHtml(mat) {
   const tipe = mat.tipe || "video";
+  const safeUrl = sanitizeMateriUrl(mat.url);
+
+  // 0. HTML INTERAKTIF (IFRAME EMBED + LAYAR PENUH + FALLBACK TAB BARU)
+  if (shouldRenderHtmlEmbed(mat)) {
+    const crossOrigin = isCrossOriginUrl(safeUrl);
+    const sandboxAttr = crossOrigin
+      ? 'sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads" referrerpolicy="no-referrer-when-downgrade"'
+      : "";
+    return `
+      <div class="html-embed-wrap">
+        <div class="html-embed-toolbar">
+          <span class="html-embed-toolbar-label">🧩 Pratinjau HTML Interaktif — ${escapeHtml(mat.judul || "Materi")}</span>
+          <div class="html-embed-toolbar-actions">
+            <button type="button" id="btnEmbedFullscreen" class="btn btn-secondary btn-xs">⛶ Layar Penuh</button>
+            <a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-xs">Buka Tab Baru ↗</a>
+          </div>
+        </div>
+        <iframe
+          id="materiHtmlIframe"
+          class="html-embed-frame"
+          src="${escapeHtml(safeUrl)}"
+          title="Pratinjau ${escapeHtml(mat.judul || "Materi HTML Interaktif")}"
+          loading="lazy"
+          allow="fullscreen"
+          allowfullscreen
+          ${sandboxAttr}
+        ></iframe>
+        <div class="html-embed-fallback">
+          <span id="htmlEmbedFallbackMsg">
+            ${
+              crossOrigin
+                ? "Jika pratinjau tidak tampil atau diblokir oleh situs eksternal, gunakan tombol Buka di Tab Baru."
+                : "Peta belajar interaktif aktif. Klik Layar Penuh atau Buka di Tab Baru untuk tampilan lebih lega."
+            }
+          </span>
+          <a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" class="rich-link">Buka di Tab Baru ↗</a>
+        </div>
+      </div>
+    `;
+  }
+
+  if (tipe === "html") {
+    return `
+      <div class="interactive-stage-card">
+        <div class="stage-big-icon">🧩</div>
+        <span class="eyebrow-pill">HTML Interaktif</span>
+        <h3>${escapeHtml(mat.judul)}</h3>
+        ${
+          safeUrl
+            ? `<p>Pratinjau embed dinonaktifkan untuk materi ini. Klik tombol di bawah untuk membuka halaman interaktif di tab baru.</p>
+               <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
+                 <a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">🚀 Buka Halaman HTML ↗</a>
+                 <button type="button" id="btnCopyMateriUrl" class="btn btn-secondary">📋 Salin URL</button>
+               </div>`
+            : `<p>Tautan file HTML interaktif belum tersedia. Silakan cek catatan materi di bawah.</p>`
+        }
+      </div>
+    `;
+  }
 
   // 1. VIDEO YOUTUBE (CLICK-TO-PLAY THUMBNAIL)
   if (tipe === "video") {
@@ -884,9 +1040,9 @@ function buildMaterialStageHtml(mat) {
 
   // 4. LINK / TOOLS INTERAKTIF
   if (tipe === "link") {
-    const hasUrl = Boolean(String(mat.url || "").trim());
-    let hostLabel = mat.url || "";
-    try { if (hasUrl) hostLabel = new URL(mat.url).hostname; } catch {}
+    const hasUrl = Boolean(safeUrl);
+    let hostLabel = safeUrl || "";
+    try { if (hasUrl) hostLabel = new URL(safeUrl, window.location.href).hostname; } catch {}
     return `
       <div class="interactive-stage-card">
         <div class="stage-big-icon">🔗</div>
@@ -896,7 +1052,7 @@ function buildMaterialStageHtml(mat) {
           hasUrl
             ? `<p>Akses tools, aplikasi praktik, atau sumber daya eksternal melalui tautan resmi berikut: <code>${escapeHtml(hostLabel)}</code></p>
                <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;">
-                 <a href="${escapeHtml(mat.url)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">🚀 Buka Tools / Link ↗</a>
+                 <a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">🚀 Buka Tools / Link ↗</a>
                  <button type="button" id="btnCopyMateriUrl" class="btn btn-secondary">📋 Salin URL</button>
                </div>`
             : `<p>Baca panduan lengkap dan tautan praktik di bagian <strong>Catatan &amp; Ringkasan Materi</strong> di bawah ini.</p>`
@@ -912,13 +1068,14 @@ function buildMaterialStageHtml(mat) {
         <span class="eyebrow-pill">📝 Materi Teks &amp; Panduan</span>
         <button type="button" id="btnCopyArticleText" class="btn btn-secondary btn-xs">📋 Salin Isi Teks</button>
       </div>
+      ${buildMateriImageHtml(mat, true)}
       <div class="article-reader-body">
         ${mat.deskripsi ? formatRichTextHtml(mat.deskripsi) : "<em>Belum ada isi teks untuk materi ini.</em>"}
       </div>
       ${
-        mat.url
+        safeUrl
           ? `<div style="margin-top:18px;padding-top:14px;border-top:1px solid var(--border-glass);">
-               <a href="${escapeHtml(mat.url)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">🔗 Buka Referensi Tambahan ↗</a>
+               <a href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">🔗 Buka Referensi Tambahan ↗</a>
              </div>`
           : ""
       }

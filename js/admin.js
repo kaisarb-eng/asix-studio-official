@@ -5,9 +5,9 @@
 // serta Pengaturan Website & Tema.
 // =============================================================================
 
-import { THEME_PRESETS } from "./config.js";
+import { APP_CONFIG, THEME_PRESETS } from "./config.js";
 import { getSiteSettings, applySiteTheme } from "./theme.js";
-import { isSuperAdmin, getAuthState, triggerGoogleLogin } from "./auth.js";
+import { isSuperAdmin, getAuthState, triggerGoogleLogin, refreshAuthHeader } from "./auth.js";
 import {
   saveSiteSettings,
   fetchPublicCollection,
@@ -46,7 +46,8 @@ const MATERI_TIPE_META = {
   video: { label: "Video YouTube", icon: "🎬", placeholder: "https://www.youtube.com/watch?v=..." },
   drive: { label: "Google Drive Preview", icon: "📁", placeholder: "https://drive.google.com/file/d/.../view" },
   file: { label: "File Unduhan", icon: "📥", placeholder: "https://drive.google.com/uc?export=download&id=... atau link ZIP/PDF" },
-  link: { label: "Link / Tools Interaktif", icon: "🔗", placeholder: "https://..." },
+  link: { label: "Link / Tools Interaktif", icon: "🔗", placeholder: "https://... atau /materi/...html" },
+  html: { label: "HTML Interaktif (Embed)", icon: "🧩", placeholder: "/materi/workflow-webapp-hybrid-asix-studio.html atau https://..." },
   teks: { label: "Teks / Artikel", icon: "📝", placeholder: "(Opsional) Link referensi tambahan" }
 };
 
@@ -389,7 +390,7 @@ function paintMemberList() {
       const waHref = m.whatsapp
         ? buildWaLink(
             m.whatsapp,
-            `Halo ${m.nama || "Teman Asix"}, akun Member Asix Anda (${m.email}) sudah aktif! Silakan login di https://asix-studio-official.vercel.app menggunakan tombol Masuk dengan Google.`
+            `Halo ${m.nama || "Teman Asix"}, akun Member Asix Anda (${m.email}) sudah aktif! Silakan login di ${APP_CONFIG.domain} menggunakan tombol Masuk.`
           )
         : "";
 
@@ -1046,6 +1047,8 @@ async function renderMateriManager(panelEl, modul) {
               <span class="pill-status ${mat.is_preview ? "pill-preview" : "pill-locked"}">
                 ${mat.is_preview ? "🌐 Preview Publik" : "🔒 Khusus Pembeli"}
               </span>
+              ${mat.image_url ? `<span class="code-chip">🖼️ Gambar</span>` : ""}
+              ${mat.embed_html || mat.tipe === "html" ? `<span class="code-chip">🧩 Embed</span>` : ""}
               ${mat.status === "nonaktif" ? `<span class="pill-status pill-nonaktif">Nonaktif</span>` : ""}
             </div>
             <div class="admin-meta-row">
@@ -1117,6 +1120,21 @@ async function openMateriModal(modul, existingMateri = null, existingBabs = []) 
     : existingBabs[existingBabs.length - 1] || "Bab 1: Pengenalan";
 
   const currentTipe = existingMateri?.tipe || "video";
+  const currentImageUrl = String(existingMateri?.image_url || "").trim();
+  const currentImagePreview = normalizeImageUrl(currentImageUrl);
+  const existingUrl = String(existingMateri?.url || "").trim();
+  const isExistingLocalHtml = /^(\/|\.\.?\/)/.test(existingUrl) && /\.html?(\?|#|$)/i.test(existingUrl);
+  const currentEmbedHtml = currentTipe === "html"
+    ? existingMateri?.embed_html !== false
+    : existingMateri?.embed_html !== undefined
+      ? Boolean(existingMateri.embed_html)
+      : (currentTipe === "link" && isExistingLocalHtml);
+  const showEmbedOption = currentTipe === "html" || currentTipe === "link";
+  const initialUrlHint = currentTipe === "teks"
+    ? "(Opsional)"
+    : currentTipe === "html"
+      ? "(Isi path lokal /materi/...html atau URL https://...)"
+      : "(Wajib untuk Video/Drive/File/Link/HTML)";
 
   openModal({
     title: isEdit ? `Edit Materi — ${existingMateri.id}` : `Tambah Materi ke ${modul.id}`,
@@ -1158,8 +1176,33 @@ async function openMateriModal(modul, existingMateri = null, existingBabs = []) 
         </div>
 
         <div class="field">
-          <label for="matUrl">URL Materi <span id="matUrlHintLabel" style="font-weight:500;color:var(--text-muted);">${currentTipe === "teks" ? "(Opsional)" : "(Wajib untuk Video/Drive/File/Link)"}</span></label>
-          <input id="matUrl" type="url" placeholder="${escapeHtml(MATERI_TIPE_META[currentTipe]?.placeholder || "https://...")}" value="${escapeHtml(existingMateri?.url || "")}" />
+          <label for="matUrl">URL / Path Materi <span id="matUrlHintLabel" style="font-weight:500;color:var(--text-muted);">${escapeHtml(initialUrlHint)}</span></label>
+          <input id="matUrl" type="text" placeholder="${escapeHtml(MATERI_TIPE_META[currentTipe]?.placeholder || "https://...")}" value="${escapeHtml(existingMateri?.url || "")}" />
+        </div>
+
+        <label class="switch-row" id="wrapMatEmbedHtml" style="${showEmbedOption ? "" : "display:none;"}">
+          <input id="matEmbedHtml" type="checkbox" ${currentEmbedHtml ? "checked" : ""} />
+          <span>🧩 Tampilkan sebagai <strong>Preview Embed HTML (iframe)</strong> di Ruang Belajar (dilengkapi tombol Layar Penuh &amp; cadangan Tab Baru)</span>
+        </label>
+
+        <div class="field">
+          <label>Gambar Materi (Opsional — Upload langsung dari Galeri → Cloudinary)</label>
+          <div class="upload-inline">
+            <div class="cover-upload-preview" id="matImagePreviewBox">
+              ${currentImagePreview ? `<img src="${escapeHtml(currentImagePreview)}" alt="Gambar Materi" />` : "Belum ada gambar"}
+            </div>
+            <div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+                  📤 Upload Gambar Materi
+                  <input id="inpMatImageFile" type="file" accept="image/*" style="display:none;" />
+                </label>
+                <button type="button" class="btn btn-ghost btn-xs" id="btnRemoveMatImage" ${currentImageUrl ? "" : "hidden"}>🗑️ Hapus</button>
+              </div>
+              <input id="matImageUrl" type="hidden" value="${escapeHtml(currentImageUrl)}" />
+              <div id="matImageStatus" class="field-hint" style="margin-top:6px;">Tampil di halaman belajar Member Asix &amp; bisa diklik untuk diperbesar (otomatis dikompres &lt; 200 KB).</div>
+            </div>
+          </div>
         </div>
 
         <div class="field">
@@ -1194,17 +1237,77 @@ async function openMateriModal(modul, existingMateri = null, existingBabs = []) 
     const t = e.target.value;
     const urlInput = document.getElementById("matUrl");
     const hint = document.getElementById("matUrlHintLabel");
+    const embedWrap = document.getElementById("wrapMatEmbedHtml");
+    const embedCb = document.getElementById("matEmbedHtml");
     if (urlInput) urlInput.placeholder = MATERI_TIPE_META[t]?.placeholder || "https://...";
-    if (hint) hint.textContent = t === "teks" ? "(Opsional)" : "(Wajib untuk Video/Drive/File/Link)";
+    if (hint) {
+      hint.textContent = t === "teks"
+        ? "(Opsional)"
+        : t === "html"
+          ? "(Isi path lokal /materi/...html atau URL https://...)"
+          : "(Wajib untuk Video/Drive/File/Link/HTML)";
+    }
+    if (embedWrap) {
+      const canEmbed = t === "html" || t === "link";
+      embedWrap.style.display = canEmbed ? "flex" : "none";
+      if (embedCb && t === "html") embedCb.checked = true;
+    }
+  });
+
+  document.getElementById("inpMatImageFile")?.addEventListener("change", async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const statusEl = document.getElementById("matImageStatus");
+    const previewBox = document.getElementById("matImagePreviewBox");
+    const rmBtn = document.getElementById("btnRemoveMatImage");
+    if (statusEl) statusEl.textContent = "Mengompres & mengunggah gambar ke Cloudinary...";
+    try {
+      const res = await uploadImageToStorage(file);
+      document.getElementById("matImageUrl").value = res.url;
+      if (previewBox) previewBox.innerHTML = `<img src="${escapeHtml(res.url)}" alt="Gambar Materi" />`;
+      if (rmBtn) rmBtn.hidden = false;
+      if (statusEl) statusEl.textContent = `✓ Terunggah (${formatBytes(res.compressedBytes)}) — klik Simpan Materi.`;
+      showToast("Gambar materi berhasil diunggah ke Cloudinary!", "success");
+    } catch (err) {
+      if (statusEl) statusEl.textContent = err.message;
+      showToast(err.message, "error");
+    } finally {
+      e.target.value = "";
+    }
+  });
+
+  document.getElementById("btnRemoveMatImage")?.addEventListener("click", () => {
+    const hidden = document.getElementById("matImageUrl");
+    const previewBox = document.getElementById("matImagePreviewBox");
+    const rmBtn = document.getElementById("btnRemoveMatImage");
+    const statusEl = document.getElementById("matImageStatus");
+    if (hidden) hidden.value = "";
+    if (previewBox) previewBox.textContent = "Belum ada gambar";
+    if (rmBtn) rmBtn.hidden = true;
+    if (statusEl) statusEl.textContent = "Gambar dihapus — klik Simpan Materi untuk menerapkan.";
   });
 
   document.getElementById("formMateriModal")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const tipe = document.getElementById("matTipe").value;
     const urlVal = document.getElementById("matUrl").value.trim();
+    const imageUrlVal = document.getElementById("matImageUrl")?.value.trim() || "";
+    const embedHtmlVal = ["html", "link"].includes(tipe)
+      ? Boolean(document.getElementById("matEmbedHtml")?.checked)
+      : false;
 
     if (tipe !== "teks" && !urlVal) {
-      showToast("URL materi wajib diisi untuk tipe selain Teks/Artikel.", "error");
+      showToast("URL / path materi wajib diisi untuk tipe selain Teks/Artikel.", "error");
+      return;
+    }
+
+    if (urlVal && /^(javascript|data|vbscript):/i.test(urlVal)) {
+      showToast("Format URL materi tidak diizinkan.", "error");
+      return;
+    }
+
+    if (tipe === "html" && urlVal && !/^(\/|\.\.?\/|https?:\/\/)/i.test(urlVal)) {
+      showToast("Untuk HTML Interaktif, gunakan path seperti /materi/nama-file.html atau URL https://...", "error");
       return;
     }
 
@@ -1221,6 +1324,8 @@ async function openMateriModal(modul, existingMateri = null, existingBabs = []) 
           judul: document.getElementById("matJudul").value.trim(),
           tipe,
           url: urlVal,
+          image_url: imageUrlVal,
+          embed_html: embedHtmlVal,
           deskripsi: document.getElementById("matDeskripsi").value.trim(),
           urutan: Number(document.getElementById("matUrutan").value) || 1,
           is_preview: document.getElementById("matIsPreview").checked,
@@ -1459,6 +1564,29 @@ function renderSettingsTab(panelEl, settings) {
         </div>
       </div>
 
+      <div class="form-section">
+        <h3>8. Tombol Pill &ldquo;Join&rdquo; di Header (Pengunjung Belum Login)</h3>
+        <div class="form-grid-2">
+          <div class="field" style="margin-bottom:0;">
+            <label for="selJoinMode">Tujuan Mode Tombol Join</label>
+            <select id="selJoinMode">
+              <option value="external" ${(settings.join_mode || "external") === "external" ? "selected" : ""}>🔗 Link Eksternal (Default: Lynk.id)</option>
+              <option value="cart" ${settings.join_mode === "cart" ? "selected" : ""}>🛒 Buka Keranjang Asix Store</option>
+              <option value="academy" ${settings.join_mode === "academy" ? "selected" : ""}>🎓 Arahkan ke Katalog Asix Academy</option>
+              <option value="wa" ${settings.join_mode === "wa" ? "selected" : ""}>💬 Chat WhatsApp Admin Resmi</option>
+            </select>
+          </div>
+          <div class="field" id="wrapJoinUrl" style="margin-bottom:0;${(settings.join_mode || "external") === "external" ? "" : "display:none;"}">
+            <label for="inpJoinUrl">URL Tujuan Tombol Join</label>
+            <input id="inpJoinUrl" type="text" placeholder="https://lynk.id/asix_studio" value="${escapeHtml(settings.join_url || "https://lynk.id/asix_studio")}" />
+            <span class="field-hint">Buka tab baru tanpa popup login Google. Kosongkan untuk fallback ke <code>https://lynk.id/asix_studio</code>.</span>
+          </div>
+        </div>
+        <p class="field-hint" style="margin:10px 0 0;">
+          Saat pengunjung sudah login sebagai Member Asix atau Super Admin, tombol <strong>Join</strong> otomatis disembunyikan dan diganti chip profil.
+        </p>
+      </div>
+
       <div style="display:flex;gap:12px;flex-wrap:wrap;">
         <button id="btnSaveSettings" type="submit" class="btn btn-primary">💾 Simpan Pengaturan ke Firestore</button>
         <a href="#/" class="btn btn-secondary">👁️ Lihat Hasil di Home</a>
@@ -1570,6 +1698,11 @@ function bindSettingsForm(initialSettings) {
     }
   });
 
+  document.getElementById("selJoinMode")?.addEventListener("change", (e) => {
+    const wrap = document.getElementById("wrapJoinUrl");
+    if (wrap) wrap.style.display = e.target.value === "external" ? "flex" : "none";
+  });
+
   document.getElementById("formSiteSettings")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const btn = document.getElementById("btnSaveSettings");
@@ -1606,12 +1739,15 @@ function bindSettingsForm(initialSettings) {
       qris_url: document.getElementById("inpQrisUrl")?.value.trim() || "",
       bank_info: document.getElementById("inpBankInfo")?.value.trim() || "",
       show_traffic_home: Boolean(document.getElementById("chkShowTrafficHome")?.checked),
-      traffic_offset: Math.max(0, Number(document.getElementById("inpTrafficOffset")?.value) || 0)
+      traffic_offset: Math.max(0, Number(document.getElementById("inpTrafficOffset")?.value) || 0),
+      join_mode: document.getElementById("selJoinMode")?.value || "external",
+      join_url: document.getElementById("inpJoinUrl")?.value.trim() || "https://lynk.id/asix_studio"
     };
 
     try {
       await saveSiteSettings(payload);
       applySiteTheme(payload);
+      refreshAuthHeader();
       showToast("Pengaturan Website & Tema berhasil disimpan!", "success");
     } catch (err) {
       showToast(`Gagal menyimpan: ${err.message}`, "error");
