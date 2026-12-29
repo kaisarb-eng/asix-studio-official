@@ -5,6 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>ASIX STUDIO Official — Ekosistem Belajar AI & Produk Digital</title>
   <meta name="description" content="ASIX STUDIO Official: Asix Academy (LMS), Asix Store (Produk Digital), Asix Library, Asix Today & Asix Tools dalam satu ekosistem modern." />
+  <link rel="canonical" href="https://asix-studio.pages.dev/" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="ASIX STUDIO Official" />
+  <meta property="og:url" content="https://asix-studio.pages.dev/" />
+  <meta property="og:title" content="ASIX STUDIO Official — Ekosistem Belajar AI & Produk Digital" />
+  <meta property="og:description" content="ASIX STUDIO Official: Asix Academy (LMS), Asix Store (Produk Digital), Asix Library, Asix Today & Asix Tools dalam satu ekosistem modern." />
   <meta name="theme-color" content="#f97316" />
   <link id="dynamicFavicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23f97316'/%3E%3Ctext x='50%25' y='55%25' dominant-baseline='middle' text-anchor='middle' font-family='sans-serif' font-weight='900' font-size='28' fill='%230b1120'%3EA6%3C/text%3E%3C/svg%3E" />
   <link rel="manifest" href="./manifest.json" />
@@ -70,10 +76,15 @@
 
         <!-- Auth Container (Diisi dinamis oleh js/auth.js) -->
         <div id="authHeaderSlot" class="auth-slot">
-          <button id="btnLoginHeader" class="btn btn-primary btn-sm btn-google" type="button">
-            <span class="g-dot" aria-hidden="true">G</span>
-            <span>Masuk dengan Google</span>
-          </button>
+          <div class="header-auth-pair">
+            <a id="btnJoinHeader" class="btn-join-pill" href="https://lynk.id/asix_studio" target="_blank" rel="noopener noreferrer">
+              Join
+            </a>
+            <button id="btnLoginHeader" class="btn-masuk-mini" type="button" title="Masuk dengan Google (Khusus Member &amp; Admin)">
+              <span class="g-dot masuk-g-dot" aria-hidden="true">G</span>
+              <span>Masuk</span>
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -202,6 +213,9 @@
 
   <!-- Global Cart Slide-Over Drawer -->
   <div id="cartDrawerRoot"></div>
+
+  <!-- Global Sticky Floating Cart Bar (Diisi dinamis oleh js/cart.js) -->
+  <div id="floatingCartBarRoot" class="floating-cart-root" aria-live="polite" hidden></div>
 
   <!-- Global Modal & Toast Containers -->
   <div id="globalModalRoot"></div>
