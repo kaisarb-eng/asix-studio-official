@@ -131,11 +131,23 @@ function sanitizeJoinUrl(rawUrl = "") {
 }
 
 function buildJoinTarget(settings) {
-  const mode = ["external", "cart", "academy", "wa"].includes(settings?.join_mode)
+  const mode = ["external", "modul", "cart", "academy", "wa"].includes(settings?.join_mode)
     ? settings.join_mode
     : "external";
   const brand = settings?.brand_name || "ASIX STUDIO";
 
+  if (mode === "modul") {
+    const modId = String(settings?.join_modul_id || "").trim();
+    if (modId) {
+      return {
+        mode,
+        type: "hash",
+        href: `#/academy/${encodeURIComponent(modId)}`,
+        label: `Modul ${modId}`
+      };
+    }
+    return { mode: "academy", type: "hash", href: "#/academy", label: "Katalog Academy" };
+  }
   if (mode === "cart") {
     return { mode, type: "button", label: "Keranjang Store" };
   }

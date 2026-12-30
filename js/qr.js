@@ -425,7 +425,7 @@ function drawRoundedRect(ctx, x, y, w, h, r) {
   ctx.closePath();
 }
 
-async function renderBrandedQrCardCanvas(targetCanvas, { url, label, subtitle, format = "story" }) {
+async function renderBrandedQrCardCanvas(targetCanvas, { url, displayUrl = "", label, subtitle, format = "story" }) {
   const settings = getSiteSettings();
   const normHex = (h, fallback) => {
     const s = String(h || "").trim();
@@ -533,12 +533,12 @@ async function renderBrandedQrCardCanvas(targetCanvas, { url, label, subtitle, f
   ctx.textBaseline = "alphabetic";
   ctx.fillStyle = "#e2e8f0";
   ctx.font = `700 ${isStory ? 34 : 30}px "Plus Jakarta Sans", sans-serif`;
-  ctx.fillText(label || "SCAN QR UNTUK MASUK WEBSITE", W / 2, curY);
+  ctx.fillText(label || "SCAN QR UNTUK MASUK WEBSITE", W / 2, curY, cardW - 80);
 
   curY += 38;
   ctx.fillStyle = "#94a3b8";
   ctx.font = `500 ${isStory ? 24 : 21}px "Plus Jakarta Sans", sans-serif`;
-  ctx.fillText(subtitle || "Asix Academy • Asix Store • Asix Library • Asix Tools", W / 2, curY);
+  ctx.fillText(subtitle || "Asix Academy • Asix Store • Asix Library • Asix Tools", W / 2, curY, cardW - 80);
 
   curY += isStory ? 54 : 34;
 
@@ -579,8 +579,9 @@ async function renderBrandedQrCardCanvas(targetCanvas, { url, label, subtitle, f
 
   curY += qrBoxSize + (isStory ? 58 : 40);
 
-  // 7. Domain Pill
-  const cleanUrlText = url.replace(/^https?:\/\//, "");
+  // 7. Domain / Clean Link Pill (Payload QR tetap URL lengkap, label teks ringkas + maxWidth anti-overflow)
+  const rawLabelText = (displayUrl || url || "").replace(/^https?:\/\//, "").split("?")[0];
+  const cleanUrlText = rawLabelText.length > 44 ? `${rawLabelText.slice(0, 41)}...` : rawLabelText;
   const domW = Math.min(cardW - 88, 760);
   const domH = 66;
   drawRoundedRect(ctx, (W - domW) / 2, curY, domW, domH, 20);
@@ -591,9 +592,9 @@ async function renderBrandedQrCardCanvas(targetCanvas, { url, label, subtitle, f
   ctx.stroke();
 
   ctx.fillStyle = accent;
-  ctx.font = `700 ${cleanUrlText.length > 38 ? 22 : 26}px monospace`;
+  ctx.font = `700 ${cleanUrlText.length > 34 ? 22 : 26}px monospace`;
   ctx.textBaseline = "middle";
-  ctx.fillText(cleanUrlText, W / 2, curY + domH / 2 + 1);
+  ctx.fillText(cleanUrlText, W / 2, curY + domH / 2 + 1, domW - 44);
 
   curY += domH + (isStory ? 44 : 28);
 
@@ -601,12 +602,12 @@ async function renderBrandedQrCardCanvas(targetCanvas, { url, label, subtitle, f
   ctx.textBaseline = "alphabetic";
   ctx.fillStyle = "#cbd5e1";
   ctx.font = `600 ${isStory ? 26 : 22}px "Plus Jakarta Sans", sans-serif`;
-  ctx.fillText(`WhatsApp Admin Resmi: ${waDisplay}`, W / 2, curY);
+  ctx.fillText(`WhatsApp Admin Resmi: ${waDisplay}`, W / 2, curY, cardW - 80);
 
   curY += 36;
   ctx.fillStyle = "#94a3b8";
   ctx.font = `500 ${isStory ? 22 : 19}px "Plus Jakarta Sans", sans-serif`;
-  ctx.fillText("Arahkan kamera HP atau Google Lens ke QR Code di atas", W / 2, curY);
+  ctx.fillText("Arahkan kamera HP atau Google Lens ke QR Code di atas", W / 2, curY, cardW - 80);
 }
 
 // =============================================================================
@@ -644,6 +645,7 @@ export async function renderQrPage(mountEl) {
       key: "wa",
       chip: "💬 WhatsApp Admin",
       url: waDirect,
+      displayUrl: waDirect.split("?")[0].replace(/^https?:\/\//, ""),
       label: "CHAT WHATSAPP ADMIN RESMI",
       subtitle: `${settings.brand_name} • ${settings.wa_number}`
     }
@@ -660,7 +662,7 @@ export async function renderQrPage(mountEl) {
             <span class="eyebrow-pill">📱 QR Code Resmi</span>
             <h1>Kartu QR Code ${escapeHtml(settings.brand_name)} Official</h1>
             <p>
-              Scan langsung dari layar, unduh gambar <strong>PNG siap posting di Story WA / Instagram (9:16)</strong>, atau cetak menjadi <strong>Kartu Poster (4:5)</strong> agar publik langsung masuk ke website Anda.
+              Scan langsung dari layar untuk masuk ke website atau chat WhatsApp resmi <strong>${escapeHtml(settings.brand_name)}</strong>, atau simpan kartu QR PNG (9:16 / 4:5) ini untuk dibagikan ke temanmu.
             </p>
           </div>
           <div class="academy-banner-actions">
@@ -709,7 +711,7 @@ export async function renderQrPage(mountEl) {
               <canvas id="qrCardPreviewCanvas"></canvas>
             </div>
             <small style="color:var(--text-muted);text-align:center;display:block;margin-top:10px;">
-              Pratinjau otomatis mengikuti tema &amp; logo aktif Anda. Coba arahkan kamera HP untuk tes scan!
+              Arahkan kamera HP atau Google Lens ke kartu QR di atas untuk langsung mencoba scan!
             </small>
           </div>
         </div>
@@ -722,7 +724,11 @@ export async function renderQrPage(mountEl) {
   const btnDownload = document.getElementById("btnDownloadQrPng");
 
   const redrawCard = async () => {
-    if (urlTextEl) urlTextEl.textContent = selectedTarget.url;
+    if (urlTextEl) {
+      urlTextEl.textContent = selectedTarget.displayUrl
+        ? `https://${selectedTarget.displayUrl} (termasuk pesan otomatis saat di-scan)`
+        : selectedTarget.url;
+    }
     if (btnDownload) {
       btnDownload.textContent = selectedFormat === "story"
         ? "📥 Unduh PNG Story WA (9:16)"
@@ -730,6 +736,7 @@ export async function renderQrPage(mountEl) {
     }
     await renderBrandedQrCardCanvas(previewCanvas, {
       url: selectedTarget.url,
+      displayUrl: selectedTarget.displayUrl || "",
       label: selectedTarget.label,
       subtitle: selectedTarget.subtitle,
       format: selectedFormat

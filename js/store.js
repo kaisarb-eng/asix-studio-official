@@ -13,6 +13,7 @@ import { trackEvent } from "./analytics.js";
 import { isActiveMember, isSuperAdmin, getAuthState } from "./auth.js";
 import {
   fetchAllProducts,
+  fetchPublicCollection,
   createStoreOrder,
   fetchOrderByCode,
   fetchMyOrders
@@ -112,8 +113,37 @@ export async function renderStorePage(mountEl, subParam = "") {
   `;
 
   try {
-    const allProducts = await fetchAllProducts();
-    const activeProducts = allProducts.filter((p) => p.status !== "nonaktif");
+    const [allProducts, allModuls] = await Promise.all([
+      fetchAllProducts(),
+      fetchPublicCollection("moduls")
+    ]);
+    const activeRegularProducts = allProducts.filter((p) => p.status !== "nonaktif");
+    const academyStoreItems = allModuls
+      .filter((m) => m.status !== "nonaktif" && m.show_in_store === true)
+      .sort((a, b) => (Number(a.urutan) || 999) - (Number(b.urutan) || 999))
+      .map((m) => {
+        const paymentMode = m.payment_mode === "pos" ? "pos" : "lynk";
+        const hasExternal = paymentMode === "lynk" && Boolean(String(m.checkout_url || "").trim());
+        return {
+          id: m.id,
+          nama: m.nama_modul || m.id,
+          kategori: "Modul Asix Academy",
+          deskripsi: m.deskripsi || "Modul belajar terstruktur ASIX STUDIO.",
+          fitur_list: m.preview_text ? [m.preview_text] : [],
+          cover_url: m.cover_url || "",
+          harga_normal: Number(m.harga_normal) || 0,
+          harga_promo: Number(m.harga_promo) || 0,
+          checkout_mode: hasExternal ? "external" : "internal",
+          external_url: hasExternal ? m.checkout_url : "",
+          akses_url: `${STORE_BASE_DOMAIN}/#/academy/${encodeURIComponent(m.id)}`,
+          modul_id_terkait: m.id,
+          isAcademyModul: true,
+          payment_mode: paymentMode,
+          urutan: Number(m.urutan) || 999
+        };
+      });
+
+    const activeProducts = [...activeRegularProducts, ...academyStoreItems];
     storeState.products = activeProducts;
 
     const paramLower = String(subParam || "").toLowerCase();
@@ -278,10 +308,6 @@ function renderCatalogTab(viewport) {
           <article class="media-card">
             <div class="media-cover">
               ${coverHtml}
-              <div class="cover-badges">
-                <span class="badge badge-member">${escapeHtml(p.kategori || "Produk Digital")}</span>
-                ${isExt ? `<span class="badge">↗ Link Eksternal</span>` : `<span class="badge badge-public">⚡ Instant Cart</span>`}
-              </div>
             </div>
             <div class="media-body">
               <h3>${escapeHtml(p.nama)}</h3>
@@ -368,16 +394,18 @@ function openProductDetailModal(product) {
     `,
     footerHtml: isExt
       ? `
-          <button type="button" class="btn btn-ghost btn-sm" id="btnCloseProdDetail">Tutup</button>
-          <a href="${escapeHtml(product.external_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">⚡ Beli di Link Eksternal ↗</a>
+          ${product.isAcademyModul ? `<a href="#/academy/${encodeURIComponent(product.id)}" class="btn btn-secondary btn-sm" id="btnDetailPreviewModul">👁️ Preview Kelas</a>` : `<button type="button" class="btn btn-ghost btn-sm" id="btnCloseProdDetail">Tutup</button>`}
+          <a href="${escapeHtml(product.external_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">⚡ Beli di Lynk.id ↗</a>
         `
       : `
+          ${product.isAcademyModul ? `<a href="#/academy/${encodeURIComponent(product.id)}" class="btn btn-ghost btn-sm" id="btnDetailPreviewModul">👁️ Preview Kelas</a>` : ""}
           <button type="button" class="btn btn-secondary btn-sm" id="btnDetailAddCart">+ Keranjang</button>
           <button type="button" class="btn btn-primary btn-sm" id="btnDetailBuyNow">⚡ Beli Sekarang</button>
         `
   });
 
   document.getElementById("btnCloseProdDetail")?.addEventListener("click", closeModal);
+  document.getElementById("btnDetailPreviewModul")?.addEventListener("click", closeModal);
   document.getElementById("btnDetailAddCart")?.addEventListener("click", () => {
     addToCart(product, 1);
     closeModal();

@@ -389,46 +389,108 @@ function mountSplitShowcaseCarousel() {
   }, 5200);
 }
 
+function resolveActivePromoVideos(settings) {
+  const pv = settings?.promo_video || {};
+  const rawList = Array.isArray(pv.videos) ? pv.videos : [];
+  const active = [];
+
+  for (let i = 0; i < rawList.length; i++) {
+    const slot = rawList[i];
+    if (!slot || slot.active === false) continue;
+    const vid = extractYouTubeId(slot.url || "");
+    if (!vid) continue;
+    active.push({
+      slotIndex: i + 1,
+      url: slot.url || "",
+      videoId: vid,
+      label: String(slot.label || "").trim() || `Video ${active.length + 1}`,
+      title: String(slot.title || "").trim() || pv.title || "Kenalan dengan Ekosistem ASIX STUDIO"
+    });
+  }
+
+  // Backward-compatible fallback ke field lama promo_video.youtube_url
+  if (active.length === 0) {
+    const legacyId = extractYouTubeId(pv.youtube_url || "");
+    if (legacyId) {
+      active.push({
+        slotIndex: 1,
+        url: pv.youtube_url || "",
+        videoId: legacyId,
+        label: "Video Utama",
+        title: pv.title || "Kenalan dengan Ekosistem ASIX STUDIO"
+      });
+    }
+  }
+
+  return active.slice(0, 3);
+}
+
 function renderPromoVideoSection(settings) {
   const pv = settings.promo_video || {};
   if (pv.enabled === false) return "";
 
-  const ytId = extractYouTubeId(pv.youtube_url);
+  const activeVideos = resolveActivePromoVideos(settings);
+  const firstVideo = activeVideos[0] || null;
+  const muteDefault = pv.mute_default !== false;
   const targetRoute = pv.cta_target ? `#/${pv.cta_target.replace(/^#?\/?/, "")}` : "#/academy";
   const badgeText = String(pv.badge_text ?? "").trim();
   const ctaText = pv.cta_text || "Yuk Mulai Belajar";
-  const title = pv.title || "Kenalan dengan Ekosistem ASIX STUDIO";
+  const title = firstVideo?.title || pv.title || "Kenalan dengan Ekosistem ASIX STUDIO";
   const desc = pv.description || "Tonton cuplikan singkat bagaimana Asix Academy, Asix Store, dan koleksi Skill AI kami membantu kamu berkarya lebih cepat.";
+
+  const tabsHtml = activeVideos.length > 1
+    ? `
+      <div class="promo-video-tabs ${activeVideos.length === 2 ? "tabs-count-2" : ""}" id="promoVideoTabs" role="tablist" aria-label="Pilih Video Hero">
+        ${activeVideos
+          .map((v, idx) => `
+            <button type="button" class="promo-video-tab ${idx === 0 ? "active" : ""}" data-promo-idx="${idx}" role="tab" aria-selected="${idx === 0 ? "true" : "false"}">
+              <span class="promo-tab-thumb">
+                <img src="https://img.youtube.com/vi/${encodeURIComponent(v.videoId)}/hqdefault.jpg" alt="${escapeHtml(v.label)}" loading="lazy" />
+                <span class="promo-tab-badge" aria-hidden="true">${idx === 0 ? "▶" : String(idx + 1)}</span>
+              </span>
+              <span class="promo-tab-meta">
+                <strong>${escapeHtml(v.label)}</strong>
+                <small>${escapeHtml(v.title)}</small>
+              </span>
+            </button>
+          `)
+          .join("")}
+      </div>
+    `
+    : "";
 
   return `
     <section class="promo-video-section">
       <div class="container">
         <div class="promo-video-shell">
-          <div class="video-frame-16x9">
-            ${
-              ytId
-                ? `
-                  <div id="ytPromoPlayer" data-ytid="${escapeHtml(ytId)}"></div>
-                  <button id="btnTogglePromoSound" class="sound-toggle-btn" type="button" aria-label="Nyalakan Suara" title="Nyalakan Suara">
-                    🔇
-                  </button>
-                `
-                : `
-                  <div class="video-placeholder-stage">
-                    <div class="play-emblem" aria-hidden="true">▶</div>
-                    <strong>Video Promosi ASIX STUDIO (16:9)</strong>
-                    <p>
-                      Slot video YouTube Autoplay (Mute + Tombol 1-Klik Suara) sudah aktif.
-                      ${isSuperAdmin() ? 'Klik <strong>Pengaturan Admin</strong> untuk menempelkan link YouTube kapan saja.' : 'Segera hadir cuplikan video terbaru dari ASIX STUDIO.'}
-                    </p>
-                  </div>
-                `
-            }
+          <div class="promo-video-col">
+            <div class="video-frame-16x9">
+              ${
+                firstVideo
+                  ? `
+                    <div id="ytPromoPlayer" data-ytid="${escapeHtml(firstVideo.videoId)}"></div>
+                    <button id="btnTogglePromoSound" class="sound-toggle-btn" type="button" aria-label="${muteDefault ? "Nyalakan Suara" : "Matikan Suara"}" title="${muteDefault ? "Nyalakan Suara" : "Matikan Suara"}">
+                      ${muteDefault ? "🔇" : "🔊"}
+                    </button>
+                  `
+                  : `
+                    <div class="video-placeholder-stage">
+                      <div class="play-emblem" aria-hidden="true">▶</div>
+                      <strong>Video Promosi ASIX STUDIO (16:9)</strong>
+                      <p>
+                        Slot 3 video YouTube Auto-Next sudah siap.
+                        ${isSuperAdmin() ? 'Klik <strong>Pengaturan Admin</strong> untuk menempelkan 1 sampai 3 link YouTube.' : 'Segera hadir cuplikan video terbaru dari ASIX STUDIO.'}
+                      </p>
+                    </div>
+                  `
+              }
+            </div>
+            ${tabsHtml}
           </div>
 
           <div class="promo-copy">
             ${badgeText ? `<span class="eyebrow-pill">${escapeHtml(badgeText)}</span>` : ""}
-            <h2>${escapeHtml(title)}</h2>
+            <h2 id="promoVideoTitle">${escapeHtml(title)}</h2>
             <p>${escapeHtml(desc)}</p>
             <div style="display:flex;flex-wrap:wrap;gap:10px;">
               <a href="${escapeHtml(targetRoute)}" class="btn btn-primary btn-sm">${escapeHtml(ctaText)} →</a>
@@ -459,31 +521,79 @@ function loadYouTubeIframeAPI() {
   return ytApiLoadingPromise;
 }
 
-async function mountYouTubePromoPlayer() {
+async function mountYouTubePromoPlayer(settings) {
   const host = document.getElementById("ytPromoPlayer");
   const toggleBtn = document.getElementById("btnTogglePromoSound");
   if (!host || !toggleBtn) return;
 
-  const videoId = host.dataset.ytid;
-  if (!videoId) return;
+  const pv = settings?.promo_video || {};
+  const activeVideos = resolveActivePromoVideos(settings);
+  if (activeVideos.length === 0) return;
+
+  const autoRotate = pv.auto_rotate !== false;
+  let isMuted = pv.mute_default !== false;
+  let currentIdx = 0;
+  let manualPauseAuto = false;
 
   if (ytPlayerInstance && typeof ytPlayerInstance.destroy === "function") {
     try { ytPlayerInstance.destroy(); } catch {}
     ytPlayerInstance = null;
   }
 
+  const updateActiveUi = (idx) => {
+    const item = activeVideos[idx];
+    if (!item) return;
+    const titleEl = document.getElementById("promoVideoTitle");
+    if (titleEl) titleEl.textContent = item.title;
+
+    document.querySelectorAll("#promoVideoTabs .promo-video-tab").forEach((btn, i) => {
+      const isAct = i === idx;
+      btn.classList.toggle("active", isAct);
+      btn.setAttribute("aria-selected", String(isAct));
+      const badge = btn.querySelector(".promo-tab-badge");
+      if (badge) badge.textContent = isAct ? "▶" : String(i + 1);
+    });
+  };
+
+  const syncSoundBtn = () => {
+    toggleBtn.textContent = isMuted ? "🔇" : "🔊";
+    toggleBtn.title = isMuted ? "Nyalakan Suara" : "Matikan Suara";
+    toggleBtn.setAttribute("aria-label", isMuted ? "Nyalakan Suara" : "Matikan Suara");
+  };
+
+  const playSlotIndex = (idx, isManual = false) => {
+    if (idx < 0 || idx >= activeVideos.length) return;
+    currentIdx = idx;
+    if (isManual) manualPauseAuto = true;
+    updateActiveUi(idx);
+
+    if (ytPlayerInstance && typeof ytPlayerInstance.loadVideoById === "function") {
+      ytPlayerInstance.loadVideoById(activeVideos[idx].videoId);
+      if (isMuted && typeof ytPlayerInstance.mute === "function") {
+        ytPlayerInstance.mute();
+      } else if (!isMuted && typeof ytPlayerInstance.unMute === "function") {
+        ytPlayerInstance.unMute();
+      }
+    }
+  };
+
+  document.querySelectorAll("#promoVideoTabs .promo-video-tab").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const targetIdx = Number(btn.dataset.promoIdx) || 0;
+      playSlotIndex(targetIdx, true);
+    });
+  });
+
   const YT = await loadYouTubeIframeAPI();
   if (!document.getElementById("ytPromoPlayer")) return;
 
-  let isMuted = true;
+  const firstId = activeVideos[0].videoId;
 
   ytPlayerInstance = new YT.Player("ytPromoPlayer", {
-    videoId,
+    videoId: firstId,
     playerVars: {
       autoplay: 1,
-      mute: 1,
-      loop: 1,
-      playlist: videoId,
+      mute: isMuted ? 1 : 0,
       controls: 1,
       rel: 0,
       modestbranding: 1,
@@ -491,8 +601,25 @@ async function mountYouTubePromoPlayer() {
     },
     events: {
       onReady: (event) => {
-        event.target.mute();
+        if (isMuted) {
+          event.target.mute();
+        } else {
+          event.target.unMute();
+        }
+        syncSoundBtn();
         event.target.playVideo();
+      },
+      onStateChange: (event) => {
+        if (event.data === YT.PlayerState.ENDED) {
+          if (activeVideos.length === 1) {
+            event.target.playVideo();
+            return;
+          }
+          if (autoRotate && !manualPauseAuto) {
+            const nextIdx = (currentIdx + 1) % activeVideos.length;
+            playSlotIndex(nextIdx, false);
+          }
+        }
       }
     }
   });
@@ -504,16 +631,11 @@ async function mountYouTubePromoPlayer() {
       ytPlayerInstance.setVolume(100);
       ytPlayerInstance.playVideo();
       isMuted = false;
-      toggleBtn.textContent = "🔊";
-      toggleBtn.title = "Matikan Suara";
-      toggleBtn.setAttribute("aria-label", "Matikan Suara");
     } else {
       ytPlayerInstance.mute();
       isMuted = true;
-      toggleBtn.textContent = "🔇";
-      toggleBtn.title = "Nyalakan Suara";
-      toggleBtn.setAttribute("aria-label", "Nyalakan Suara");
     }
+    syncSoundBtn();
   });
 }
 
@@ -595,27 +717,46 @@ function renderModulsBlock(moduls) {
   `;
 }
 
-function buildCardsMarqueeHtml(cardsHtmlList = []) {
+function buildCardsMarqueeHtml(cardsHtmlList = [], { reverse = false } = {}) {
   if (cardsHtmlList.length < 2) {
     return `<div class="cards-grid-3">${cardsHtmlList.join("")}</div>`;
   }
-  // Pastikan tiap separuh lintasan minimal 4 kartu agar tidak muncul ruang kosong di layar lebar
-  const repeats = Math.max(1, Math.ceil(4 / cardsHtmlList.length));
+  // Pastikan tiap separuh lintasan minimal 5 kartu agar seamless loop di layar lebar 1380px
+  const repeats = Math.max(1, Math.ceil(5 / cardsHtmlList.length));
   const halfItems = [];
   for (let i = 0; i < repeats; i++) {
     halfItems.push(...cardsHtmlList);
   }
-  const durationSec = Math.max(24, Math.round((halfItems.length * 358) / 52));
+  const durationSec = Math.max(22, Math.round((halfItems.length * 282) / 50));
   const groupHtml = halfItems.join("");
+  const dirClass = reverse ? " cards-marquee-reverse" : "";
 
   return `
     <div class="cards-marquee-wrap">
-      <div class="cards-marquee-track" style="--cards-marquee-duration:${durationSec}s;">
+      <div class="cards-marquee-track${dirClass}" style="--cards-marquee-duration:${durationSec}s;">
         <div class="cards-marquee-group">${groupHtml}</div>
         <div class="cards-marquee-group" aria-hidden="true">${groupHtml}</div>
       </div>
     </div>
   `;
+}
+
+function mapAcademyModulToHomeStoreItem(m) {
+  const paymentMode = m.payment_mode === "pos" ? "pos" : "lynk";
+  const hasExternal = paymentMode === "lynk" && Boolean(String(m.checkout_url || "").trim());
+  return {
+    id: m.id,
+    nama: m.nama_modul || m.id,
+    kategori: "Modul Asix Academy",
+    deskripsi: m.deskripsi || m.preview_text || "Modul belajar terstruktur ASIX STUDIO.",
+    cover_url: m.cover_url || "",
+    harga_normal: Number(m.harga_normal) || 0,
+    harga_promo: Number(m.harga_promo) || 0,
+    checkout_mode: hasExternal ? "external" : "internal",
+    external_url: hasExternal ? m.checkout_url : "",
+    akses_url: `#/academy/${encodeURIComponent(m.id)}`,
+    isAcademyModul: true
+  };
 }
 
 function renderStoreBlock(products) {
@@ -628,14 +769,11 @@ function renderStoreBlock(products) {
     return `
       <article class="media-card">
         <div class="media-cover">
-          ${renderCoverHtml(p.cover_url, "⚡", p.nama)}
-          <div class="cover-badges">
-            <span class="badge badge-member">${escapeHtml(p.kategori || "Produk Digital")}</span>
-          </div>
+          ${renderCoverHtml(p.cover_url, p.isAcademyModul ? "🎓" : "⚡", p.nama)}
         </div>
         <div class="media-body">
           <h3>${escapeHtml(p.nama)}</h3>
-          <p>${escapeHtml((p.deskripsi || "Produk digital resmi ASIX STUDIO.").slice(0, 140))}${(p.deskripsi || "").length > 140 ? "…" : ""}</p>
+          <p>${escapeHtml((p.deskripsi || "Produk digital resmi ASIX STUDIO.").slice(0, 120))}${(p.deskripsi || "").length > 120 ? "…" : ""}</p>
           <div class="price-row">
             ${
               Number(p.harga_normal) > 0 && Number(p.harga_promo) > 0 && Number(p.harga_promo) < Number(p.harga_normal)
@@ -660,7 +798,7 @@ function renderStoreBlock(products) {
   });
 
   return `
-    <section class="home-section">
+    <section class="home-section home-section-marquee">
       <div class="container">
         <div class="section-head">
           <div>
@@ -671,26 +809,32 @@ function renderStoreBlock(products) {
           <a href="#/store" class="btn btn-secondary btn-sm">Buka Asix Store →</a>
         </div>
 
-        ${buildCardsMarqueeHtml(cards)}
+        ${buildCardsMarqueeHtml(cards, { reverse: false })}
       </div>
     </section>
   `;
 }
 
-function renderContentStrip({ badge, title, subtitle, route, items, icon, marquee = false }) {
+function renderContentStrip({ badge, title, subtitle, route, items, icon, marquee = false, reverse = false }) {
   const limit = marquee ? 12 : 3;
+  const hideOverlayBadges = route === "library" || route === "tools";
   const cards = items.slice(0, limit).map((item) => {
     const isMemberOnly = item.akses === "member_only";
-    return `
-      <article class="media-card">
-        <div class="media-cover">
-          ${renderCoverHtml(item.cover_url, icon, item.judul)}
+    const badgesHtml = hideOverlayBadges
+      ? ""
+      : `
           <div class="cover-badges">
             <span class="badge">${escapeHtml(item.kategori || "Info")}</span>
             <span class="badge ${isMemberOnly ? "badge-member" : "badge-public"}">
               ${isMemberOnly ? "🔒 Khusus Member" : "🌐 Publik"}
             </span>
           </div>
+        `;
+    return `
+      <article class="media-card">
+        <div class="media-cover">
+          ${renderCoverHtml(item.cover_url, icon, item.judul)}
+          ${badgesHtml}
         </div>
         <div class="media-body">
           <h3>${escapeHtml(item.judul)}</h3>
@@ -702,7 +846,7 @@ function renderContentStrip({ badge, title, subtitle, route, items, icon, marque
   });
 
   return `
-    <section class="home-section">
+    <section class="home-section${marquee ? " home-section-marquee" : ""}">
       <div class="container">
         <div class="section-head">
           <div>
@@ -712,7 +856,7 @@ function renderContentStrip({ badge, title, subtitle, route, items, icon, marque
           </div>
           <a href="#/${route}" class="btn btn-secondary btn-sm">Lihat Semua →</a>
         </div>
-        ${marquee ? buildCardsMarqueeHtml(cards) : `<div class="cards-grid-3">${cards.join("")}</div>`}
+        ${marquee ? buildCardsMarqueeHtml(cards, { reverse }) : `<div class="cards-grid-3">${cards.join("")}</div>`}
       </div>
     </section>
   `;
@@ -853,9 +997,15 @@ export async function renderHomePage(mountEl) {
     .filter((m) => m.status !== "nonaktif")
     .sort((a, b) => (Number(a.urutan) || 999) - (Number(b.urutan) || 999));
 
-  const products = productsRaw
+  const baseProducts = productsRaw
     .filter((p) => p.status !== "nonaktif")
     .sort((a, b) => (Number(a.urutan) || 999) - (Number(b.urutan) || 999));
+
+  const academyStoreItems = moduls
+    .filter((m) => m.show_in_store === true)
+    .map(mapAcademyModulToHomeStoreItem);
+
+  const products = [...baseProducts, ...academyStoreItems];
 
   const libraryItems = contentsRaw.filter((c) => c.panel === "library" && c.status === "terbit");
   const todayItems = contentsRaw.filter((c) => c.panel === "today" && c.status === "terbit");
@@ -877,7 +1027,8 @@ export async function renderHomePage(mountEl) {
       route: "library",
       items: libraryItems.length > 0 ? libraryItems : SAMPLE_LIBRARY,
       icon: "📚",
-      marquee: true
+      marquee: true,
+      reverse: true
     })}
     ${renderContentStrip({
       badge: "📰 Asix Today",
@@ -892,7 +1043,7 @@ export async function renderHomePage(mountEl) {
   `;
 
   mountSplitShowcaseCarousel();
-  mountYouTubePromoPlayer();
+  mountYouTubePromoPlayer(settings);
 
   // FAQ Accordion interaksi
   document.querySelectorAll("#homeFaqList .faq-trigger").forEach((btn) => {

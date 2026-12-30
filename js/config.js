@@ -77,7 +77,10 @@ export const DEFAULT_SITE_SETTINGS = {
     title: "Kenalan dengan Ekosistem ASIX STUDIO",
     description: "Tonton cuplikan singkat bagaimana Asix Academy, Asix Store, dan koleksi Skill AI kami membantu kamu membangun karya digital lebih cepat.",
     cta_text: "Yuk Mulai Belajar",
-    cta_target: "academy"
+    cta_target: "academy",
+    auto_rotate: true,
+    mute_default: true,
+    videos: []
   },
   running_text: [
     "Selamat datang di ASIX STUDIO Official — Ekosistem Belajar AI & Web App Modern",
@@ -89,5 +92,6 @@ export const DEFAULT_SITE_SETTINGS = {
   show_traffic_home: false,
   traffic_offset: 0,
   join_mode: "external",
-  join_url: "https://lynk.id/asix_studio"
+  join_url: "https://lynk.id/asix_studio",
+  join_modul_id: ""
 };

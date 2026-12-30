@@ -165,6 +165,9 @@ async function renderActiveTabBody() {
     } else if (adminState.activeTab === "academy") {
       await renderAcademyTab(panelEl);
     } else if (adminState.activeTab === "settings") {
+      if (adminState.moduls.length === 0) {
+        try { adminState.moduls = await fetchAllModuls(); } catch {}
+      }
       renderSettingsTab(panelEl, getSiteSettings());
     } else if (adminState.activeTab === "store") {
       await renderStoreAdminTab(panelEl);
@@ -727,6 +730,8 @@ function paintModulList() {
                 <span class="pill-status ${m.status === "nonaktif" ? "pill-nonaktif" : "pill-aktif"}">
                   ${m.status === "nonaktif" ? "Nonaktif" : "Aktif"}
                 </span>
+                ${m.show_in_store ? `<span class="pill-status pill-preview">🛒 Di Store</span>` : ""}
+                <span class="code-chip">${m.payment_mode === "pos" ? "🧾 POS/Store" : "↗ Lynk.id"}</span>
               </div>
               <div class="admin-meta-row">
                 <span>💰 ${escapeHtml(priceText)}</span>
@@ -863,8 +868,11 @@ function openModulModal(existingModul = null) {
 
         <div class="form-grid-2">
           <div class="field">
-            <label for="modCheckoutUrl">Link Checkout Eksternal (Opsional)</label>
-            <input id="modCheckoutUrl" type="url" placeholder="https://lynk.id/asix_studio/..." value="${escapeHtml(existingModul?.checkout_url || "")}" />
+            <label for="modPaymentMode">Metode Pembayaran / Checkout</label>
+            <select id="modPaymentMode">
+              <option value="lynk" ${(existingModul?.payment_mode || "lynk") === "lynk" ? "selected" : ""}>↗ Checkout Langsung ke Lynk.id (Link Eksternal)</option>
+              <option value="pos" ${existingModul?.payment_mode === "pos" ? "selected" : ""}>🛒 Manual POS Kasir / Checkout Store (QRIS/Transfer)</option>
+            </select>
           </div>
           <div class="field">
             <label for="modStatus">Status Modul</label>
@@ -874,6 +882,16 @@ function openModulModal(existingModul = null) {
             </select>
           </div>
         </div>
+
+        <div class="field">
+          <label for="modCheckoutUrl">Link Checkout Eksternal / Lynk.id (Opsional jika pakai mode POS)</label>
+          <input id="modCheckoutUrl" type="url" placeholder="https://lynk.id/asix_studio/..." value="${escapeHtml(existingModul?.checkout_url || "")}" />
+        </div>
+
+        <label class="switch-row" style="margin-bottom:0;">
+          <input id="modShowInStore" type="checkbox" ${existingModul?.show_in_store ? "checked" : ""} />
+          <span>🛒 Tampilkan modul ini juga di katalog <strong>Asix Store</strong> (tanpa duplikasi data)</span>
+        </label>
       </form>
     `,
     footerHtml: `
@@ -922,6 +940,8 @@ function openModulModal(existingModul = null) {
           harga_normal: Number(document.getElementById("modHargaNormal").value) || 0,
           harga_promo: Number(document.getElementById("modHargaPromo").value) || 0,
           checkout_url: document.getElementById("modCheckoutUrl").value.trim(),
+          payment_mode: document.getElementById("modPaymentMode")?.value || "lynk",
+          show_in_store: Boolean(document.getElementById("modShowInStore")?.checked),
           urutan: Number(document.getElementById("modUrutan").value) || 1,
           status: document.getElementById("modStatus").value
         },
@@ -1453,22 +1473,66 @@ function renderSettingsTab(panelEl, settings) {
       </div>
 
       <div class="form-section">
-        <h3>3. Blok Video Promosi YouTube (Home)</h3>
+        <h3>3. Blok Video Hero YouTube (1 Player Auto-Next + 3 Slot Dinamis)</h3>
         <label class="switch-row">
           <input id="chkPromoEnabled" type="checkbox" ${pv.enabled !== false ? "checked" : ""} />
-          <span>Tampilkan Blok Video Promosi di Halaman Home</span>
+          <span>Tampilkan Blok Video Hero di Halaman Home</span>
         </label>
-        <div class="field">
-          <label for="inpPromoUrl">Link YouTube Video Promo (kosongkan untuk mode Placeholder)</label>
-          <input id="inpPromoUrl" type="url" placeholder="https://www.youtube.com/watch?v=..." value="${escapeHtml(pv.youtube_url || "")}" />
+        <div class="form-grid-2" style="margin-bottom:10px;">
+          <label class="switch-row" style="margin-bottom:0;">
+            <input id="chkPromoAutoRotate" type="checkbox" ${pv.auto_rotate !== false ? "checked" : ""} />
+            <span>🔄 Auto-Next otomatis ke video berikutnya &amp; looping</span>
+          </label>
+          <label class="switch-row" style="margin-bottom:0;">
+            <input id="chkPromoMuteDefault" type="checkbox" ${pv.mute_default !== false ? "checked" : ""} />
+            <span>🔇 Default Mute (disarankan agar autoplay tidak diblokir)</span>
+          </label>
         </div>
+        <p class="field-hint" style="margin:0 0 12px;">
+          Bisa isi 1, 2, atau 3 link YouTube (<code>youtu.be/</code>, <code>watch?v=</code>, <code>/shorts/</code>, atau <code>/embed/</code>). Slot yang kosong/nonaktif otomatis dilewati.
+        </p>
+
+        ${[0, 1, 2].map((idx) => {
+          const existingVideos = Array.isArray(pv.videos) ? pv.videos : [];
+          const fallbackSlot0 = idx === 0 && existingVideos.length === 0 && pv.youtube_url
+            ? { active: true, url: pv.youtube_url, label: "Video Utama", title: pv.title || "" }
+            : null;
+          const slot = existingVideos[idx] || fallbackSlot0 || { active: idx === 0, url: "", label: "", title: "" };
+          const n = idx + 1;
+          return `
+            <div style="padding:12px 14px;border-radius:12px;background:var(--surface-panel-inner);border:1px solid var(--border-glass);margin-bottom:10px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+                <strong style="font-size:13.5px;">🎬 Slot Video ${n}</strong>
+                <label class="switch-row" style="margin-bottom:0;font-size:12.5px;">
+                  <input id="chkPromoSlotActive${n}" type="checkbox" ${slot.active !== false ? "checked" : ""} />
+                  <span>Aktif</span>
+                </label>
+              </div>
+              <div class="field" style="margin-bottom:8px;">
+                <label for="inpPromoSlotUrl${n}">Link YouTube Video ${n}</label>
+                <input id="inpPromoSlotUrl${n}" type="url" placeholder="https://youtu.be/... atau https://www.youtube.com/watch?v=..." value="${escapeHtml(slot.url || "")}" />
+              </div>
+              <div class="form-grid-2">
+                <div class="field" style="margin-bottom:0;">
+                  <label for="inpPromoSlotLabel${n}">Teks Tab Singkat ${n}</label>
+                  <input id="inpPromoSlotLabel${n}" type="text" placeholder="Contoh: Tutorial Checkout" value="${escapeHtml(slot.label || "")}" />
+                </div>
+                <div class="field" style="margin-bottom:0;">
+                  <label for="inpPromoSlotTitle${n}">Judul Dinamis Video ${n}</label>
+                  <input id="inpPromoSlotTitle${n}" type="text" placeholder="Judul yang tampil di samping player" value="${escapeHtml(slot.title || "")}" />
+                </div>
+              </div>
+            </div>
+          `;
+        }).join("")}
+
         <div class="field">
           <label for="inpPromoBadge">Teks Badge / Keterangan di Atas Judul Video (kosongkan jika ingin disembunyikan)</label>
           <input id="inpPromoBadge" type="text" placeholder="Contoh: 🎬 Cuplikan Singkat ASIX STUDIO" value="${escapeHtml(pv.badge_text ?? "")}" />
         </div>
         <div class="form-grid-2">
           <div class="field">
-            <label for="inpPromoTitle">Judul Blok Video</label>
+            <label for="inpPromoTitle">Judul Cadangan Blok Video</label>
             <input id="inpPromoTitle" type="text" value="${escapeHtml(pv.title || "")}" />
           </div>
           <div class="field">
@@ -1476,7 +1540,7 @@ function renderSettingsTab(panelEl, settings) {
             <input id="inpPromoCta" type="text" value="${escapeHtml(pv.cta_text || "Yuk Mulai Belajar")}" />
           </div>
         </div>
-        <div class="field">
+        <div class="field" style="margin-bottom:0;">
           <label for="inpPromoDesc">Ringkasan Video</label>
           <textarea id="inpPromoDesc">${escapeHtml(pv.description || "")}</textarea>
         </div>
@@ -1570,9 +1634,10 @@ function renderSettingsTab(panelEl, settings) {
           <div class="field" style="margin-bottom:0;">
             <label for="selJoinMode">Tujuan Mode Tombol Join</label>
             <select id="selJoinMode">
-              <option value="external" ${(settings.join_mode || "external") === "external" ? "selected" : ""}>🔗 Link Eksternal (Default: Lynk.id)</option>
+              <option value="external" ${(settings.join_mode || "external") === "external" ? "selected" : ""}>🔗 Link Eksternal (Default: Lynk.id / Custom URL)</option>
+              <option value="modul" ${settings.join_mode === "modul" ? "selected" : ""}>🎓 Langsung ke Modul Tertentu (mis. Modul 3)</option>
+              <option value="academy" ${settings.join_mode === "academy" ? "selected" : ""}>📚 Arahkan ke Katalog Asix Academy</option>
               <option value="cart" ${settings.join_mode === "cart" ? "selected" : ""}>🛒 Buka Keranjang Asix Store</option>
-              <option value="academy" ${settings.join_mode === "academy" ? "selected" : ""}>🎓 Arahkan ke Katalog Asix Academy</option>
               <option value="wa" ${settings.join_mode === "wa" ? "selected" : ""}>💬 Chat WhatsApp Admin Resmi</option>
             </select>
           </div>
@@ -1581,9 +1646,19 @@ function renderSettingsTab(panelEl, settings) {
             <input id="inpJoinUrl" type="text" placeholder="https://lynk.id/asix_studio" value="${escapeHtml(settings.join_url || "https://lynk.id/asix_studio")}" />
             <span class="field-hint">Buka tab baru tanpa popup login Google. Kosongkan untuk fallback ke <code>https://lynk.id/asix_studio</code>.</span>
           </div>
+          <div class="field" id="wrapJoinModul" style="margin-bottom:0;${settings.join_mode === "modul" ? "" : "display:none;"}">
+            <label for="selJoinModulId">Pilih Modul Tujuan</label>
+            <select id="selJoinModulId">
+              <option value="">-- Pilih Modul Asix Academy --</option>
+              ${adminState.moduls
+                .map((m) => `<option value="${escapeHtml(m.id)}" ${settings.join_modul_id === m.id ? "selected" : ""}>${escapeHtml(m.id)} — ${escapeHtml(m.nama_modul)}</option>`)
+                .join("")}
+            </select>
+            <span class="field-hint">Pengunjung langsung diarahkan ke halaman preview &amp; checkout modul ini.</span>
+          </div>
         </div>
         <p class="field-hint" style="margin:10px 0 0;">
-          Saat pengunjung sudah login sebagai Member Asix atau Super Admin, tombol <strong>Join</strong> otomatis disembunyikan dan diganti chip profil.
+          Tombol <strong>Masuk (Google)</strong> tetap tersedia terpisah di sebelah kanan tombol Join agar member lama selalu punya akses login.
         </p>
       </div>
 
@@ -1699,8 +1774,10 @@ function bindSettingsForm(initialSettings) {
   });
 
   document.getElementById("selJoinMode")?.addEventListener("change", (e) => {
-    const wrap = document.getElementById("wrapJoinUrl");
-    if (wrap) wrap.style.display = e.target.value === "external" ? "flex" : "none";
+    const wrapUrl = document.getElementById("wrapJoinUrl");
+    const wrapMod = document.getElementById("wrapJoinModul");
+    if (wrapUrl) wrapUrl.style.display = e.target.value === "external" ? "flex" : "none";
+    if (wrapMod) wrapMod.style.display = e.target.value === "modul" ? "flex" : "none";
   });
 
   document.getElementById("formSiteSettings")?.addEventListener("submit", async (e) => {
@@ -1726,22 +1803,35 @@ function bindSettingsForm(initialSettings) {
       hero_animation: document.getElementById("selHeroAnim").value,
       hero_title: document.getElementById("inpHeroTitle").value.trim(),
       hero_subtitle: document.getElementById("inpHeroSubtitle").value.trim(),
-      promo_video: {
-        enabled: document.getElementById("chkPromoEnabled").checked,
-        youtube_url: document.getElementById("inpPromoUrl").value.trim(),
-        badge_text: document.getElementById("inpPromoBadge").value.trim(),
-        title: document.getElementById("inpPromoTitle").value.trim(),
-        description: document.getElementById("inpPromoDesc").value.trim(),
-        cta_text: document.getElementById("inpPromoCta").value.trim() || "Yuk Mulai Belajar",
-        cta_target: "academy"
-      },
+      promo_video: (() => {
+        const videos = [1, 2, 3].map((n) => ({
+          active: Boolean(document.getElementById(`chkPromoSlotActive${n}`)?.checked),
+          url: document.getElementById(`inpPromoSlotUrl${n}`)?.value.trim() || "",
+          label: document.getElementById(`inpPromoSlotLabel${n}`)?.value.trim() || "",
+          title: document.getElementById(`inpPromoSlotTitle${n}`)?.value.trim() || ""
+        }));
+        const firstActiveUrl = (videos.find((v) => v.active && v.url) || {}).url || "";
+        return {
+          enabled: document.getElementById("chkPromoEnabled").checked,
+          youtube_url: firstActiveUrl,
+          auto_rotate: Boolean(document.getElementById("chkPromoAutoRotate")?.checked),
+          mute_default: Boolean(document.getElementById("chkPromoMuteDefault")?.checked),
+          videos,
+          badge_text: document.getElementById("inpPromoBadge").value.trim(),
+          title: document.getElementById("inpPromoTitle").value.trim(),
+          description: document.getElementById("inpPromoDesc").value.trim(),
+          cta_text: document.getElementById("inpPromoCta").value.trim() || "Yuk Mulai Belajar",
+          cta_target: "academy"
+        };
+      })(),
       running_text: runningLines,
       qris_url: document.getElementById("inpQrisUrl")?.value.trim() || "",
       bank_info: document.getElementById("inpBankInfo")?.value.trim() || "",
       show_traffic_home: Boolean(document.getElementById("chkShowTrafficHome")?.checked),
       traffic_offset: Math.max(0, Number(document.getElementById("inpTrafficOffset")?.value) || 0),
       join_mode: document.getElementById("selJoinMode")?.value || "external",
-      join_url: document.getElementById("inpJoinUrl")?.value.trim() || "https://lynk.id/asix_studio"
+      join_url: document.getElementById("inpJoinUrl")?.value.trim() || "https://lynk.id/asix_studio",
+      join_modul_id: document.getElementById("selJoinModulId")?.value.trim() || ""
     };
 
     try {

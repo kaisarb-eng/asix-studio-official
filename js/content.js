@@ -197,16 +197,22 @@ async function renderVisualHubPage(mountEl, panelKey, itemIdParam = "") {
           ? `<img src="${escapeHtml(coverSrc)}" alt="${escapeHtml(item.judul)}" loading="lazy" />`
           : `<div class="cover-placeholder"><span class="cover-icon">${cfg.icon}</span><span>${escapeHtml(item.judul)}</span></div>`;
 
-        return `
-          <article class="media-card">
-            <div class="media-cover">
-              ${coverHtml}
+        const hideOverlayBadges = panelKey === "library" || panelKey === "tools";
+        const overlayBadgesHtml = hideOverlayBadges
+          ? ""
+          : `
               <div class="cover-badges">
                 <span class="badge">${escapeHtml(item.kategori || "Umum")}</span>
                 <span class="badge ${isMemberOnly ? "badge-member" : "badge-public"}">
                   ${isMemberOnly ? "🔒 Khusus Member" : "🌐 Publik"}
                 </span>
               </div>
+            `;
+        return `
+          <article class="media-card">
+            <div class="media-cover">
+              ${coverHtml}
+              ${overlayBadgesHtml}
             </div>
             <div class="media-body">
               <div class="content-card-meta">

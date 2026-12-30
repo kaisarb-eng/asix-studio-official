@@ -8,6 +8,7 @@
 import { getAuthState, isActiveMember, isSuperAdmin, triggerGoogleLogin } from "./auth.js";
 import { getSiteSettings } from "./theme.js";
 import { trackEvent } from "./analytics.js";
+import { addToCart, openCartDrawer } from "./cart.js";
 import {
   fetchPublicCollection,
   fetchUserProgressForModul,
@@ -141,6 +142,20 @@ function isMateriNewForUser(materi, isCompleted, progressUpdatedMs, hasAnyComple
     return true;
   }
   return now - createdMs <= SEVEN_DAYS_MS;
+}
+
+function buyModulViaStoreCart(modul) {
+  addToCart({
+    id: modul.id,
+    nama: modul.nama_modul || modul.id,
+    kategori: "Modul Asix Academy",
+    harga_normal: Number(modul.harga_normal) || 0,
+    harga_promo: Number(modul.harga_promo) || 0,
+    cover_url: modul.cover_url || "",
+    akses_url: `${window.location.origin}/#/academy/${encodeURIComponent(modul.id)}`
+  }, 1);
+  trackEvent({ type: "buy_click", targetId: modul.id, targetLabel: modul.nama_modul, member: getAuthState().member });
+  openCartDrawer();
 }
 
 function renderPriceMarkup(modul) {
@@ -487,15 +502,19 @@ async function renderClassroomView(mountEl, modul) {
         settings.wa_number,
         `Halo Admin ASIX STUDIO, saya tertarik mendaftar kelas ${modul.nama_modul} (${modul.id}).`
       );
+      const isPosMode = modul.payment_mode === "pos";
       topProgressEl.innerHTML = `
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
           ${
-            modul.checkout_url
-              ? `<a href="${escapeHtml(modul.checkout_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">⚡ Beli Modul ↗</a>`
-              : `<a href="${escapeHtml(waBuyUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">💬 Daftar via WA ↗</a>`
+            isPosMode
+              ? `<button type="button" class="btn btn-primary btn-sm" id="btnTopBuyModulPos">🛒 Beli Modul</button>`
+              : modul.checkout_url
+                ? `<a href="${escapeHtml(modul.checkout_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">⚡ Beli Modul ↗</a>`
+                : `<a href="${escapeHtml(waBuyUrl)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">💬 Daftar via WA ↗</a>`
           }
         </div>
       `;
+      document.getElementById("btnTopBuyModulPos")?.addEventListener("click", () => buyModulViaStoreCart(modul));
     }
 
     if (materis.length === 0) {
@@ -612,11 +631,13 @@ async function renderClassroomView(mountEl, modul) {
 
           <div class="locked-cta-buttons">
             ${
-              modul.checkout_url
-                ? `<a href="${escapeHtml(modul.checkout_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">⚡ Beli Modul Sekarang ↗</a>`
-                : ""
+              modul.payment_mode === "pos"
+                ? `<button type="button" class="btn btn-primary" data-buy-modul-pos>🛒 Beli Modul Sekarang</button>`
+                : modul.checkout_url
+                  ? `<a href="${escapeHtml(modul.checkout_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary">⚡ Beli Modul Sekarang ↗</a>`
+                  : ""
             }
-            <a href="${escapeHtml(waBuyUrl)}" target="_blank" rel="noopener noreferrer" class="btn ${modul.checkout_url ? "btn-secondary" : "btn-primary"}">
+            <a href="${escapeHtml(waBuyUrl)}" target="_blank" rel="noopener noreferrer" class="btn ${(modul.payment_mode === "pos" || modul.checkout_url) ? "btn-secondary" : "btn-primary"}">
               💬 Daftar / Beli via WA (${escapeHtml(settings.wa_number)})
             </a>
             <a href="#/store" class="btn btn-secondary">🛒 Lihat di Asix Store</a>
@@ -651,6 +672,9 @@ async function renderClassroomView(mountEl, modul) {
       `;
 
       document.getElementById("btnLockedLogin")?.addEventListener("click", triggerGoogleLogin);
+      playerPaneEl.querySelectorAll("[data-buy-modul-pos]").forEach((btn) => {
+        btn.addEventListener("click", () => buyModulViaStoreCart(modul));
+      });
       playerPaneEl.querySelectorAll(".locked-cta-buttons a").forEach((a) => {
         a.addEventListener("click", () => trackEvent({ type: "buy_click", targetId: modul.id, targetLabel: modul.nama_modul, member: getAuthState().member }));
       });
@@ -681,8 +705,14 @@ async function renderClassroomView(mountEl, modul) {
                 <p>Buka seluruh ${materis.length} materi lengkap modul <strong>${escapeHtml(modul.nama_modul)}</strong> beserta file praktik &amp; checklist progress.</p>
               </div>
               <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                ${modul.checkout_url ? `<a href="${escapeHtml(modul.checkout_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">⚡ Beli Modul ↗</a>` : ""}
-                <a href="${escapeHtml(waBuyUrl)}" target="_blank" rel="noopener noreferrer" class="btn ${modul.checkout_url ? "btn-secondary" : "btn-primary"} btn-sm">💬 Daftar via WA</a>
+                ${
+                  modul.payment_mode === "pos"
+                    ? `<button type="button" class="btn btn-primary btn-sm" data-buy-modul-pos>🛒 Beli Modul</button>`
+                    : modul.checkout_url
+                      ? `<a href="${escapeHtml(modul.checkout_url)}" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm">⚡ Beli Modul ↗</a>`
+                      : ""
+                }
+                <a href="${escapeHtml(waBuyUrl)}" target="_blank" rel="noopener noreferrer" class="btn ${(modul.payment_mode === "pos" || modul.checkout_url) ? "btn-secondary" : "btn-primary"} btn-sm">💬 Daftar via WA</a>
               </div>
             </div>
           `;
@@ -758,6 +788,9 @@ async function renderClassroomView(mountEl, modul) {
 
     bindStageInteractions(mat);
     bindPrevNextButtons();
+    playerPaneEl.querySelectorAll("[data-buy-modul-pos]").forEach((btn) => {
+      btn.addEventListener("click", () => buyModulViaStoreCart(modul));
+    });
 
     // Tombol Tandai Selesai (Progress Dinamis)
     document.getElementById("btnToggleComplete")?.addEventListener("click", async (e) => {

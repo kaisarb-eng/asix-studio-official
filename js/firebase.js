@@ -221,6 +221,13 @@ export async function saveModulDoc(modulId, data, isNew = false) {
     updated_at: serverTimestamp()
   };
 
+  if (data.show_in_store !== undefined) {
+    payload.show_in_store = Boolean(data.show_in_store);
+  }
+  if (data.payment_mode !== undefined) {
+    payload.payment_mode = data.payment_mode === "pos" ? "pos" : "lynk";
+  }
+
   if (isNew) {
     payload.created_at = serverTimestamp();
     payload.curriculum_summary = [];
