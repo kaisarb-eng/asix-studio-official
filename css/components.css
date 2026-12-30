@@ -2575,10 +2575,13 @@ html[data-color-mode="light"] .order-code-hero {
 
 .qr-url-preview-box code {
   display: block;
+  max-width: 100%;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 13px;
+  line-height: 1.5;
   color: var(--accent);
-  word-break: break-all;
+  overflow-wrap: anywhere;
+  word-break: normal;
 }
 
 html[data-color-mode="light"] .qr-url-preview-box code {
@@ -3100,5 +3103,223 @@ body.has-floating-cart .toast-root {
 
   .html-embed-frame {
     height: 420px;
+  }
+}
+
+
+/* =============================================================================
+   REVISI PRA-LIVE — HERO VIDEO 3-TAB THUMBNAIL & COMPACT DUAL-DIRECTION MARQUEE
+   ============================================================================= */
+
+/* Video Hero: 3 Tab Thumbnail Pilihan */
+.promo-video-col {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.promo-video-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.promo-video-tabs.tabs-count-2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.promo-video-tab {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 9px;
+  border-radius: 12px;
+  border: 1px solid var(--border-glass);
+  background: var(--surface-panel-inner);
+  color: var(--text-soft);
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+  transition: border-color 0.16s ease, background 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.promo-video-tab:hover {
+  border-color: rgba(var(--primary-rgb), 0.5);
+  color: var(--text-main);
+  transform: translateY(-1px);
+}
+
+.promo-video-tab.active {
+  border-color: var(--primary);
+  background: rgba(var(--primary-rgb), 0.16);
+  color: var(--text-main);
+  box-shadow: 0 6px 18px rgba(var(--primary-rgb), 0.22);
+}
+
+.promo-tab-thumb {
+  position: relative;
+  width: 60px;
+  aspect-ratio: 16 / 9;
+  border-radius: 7px;
+  overflow: hidden;
+  background: #020617;
+  flex-shrink: 0;
+}
+
+.promo-tab-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.promo-tab-badge {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  color: #ffffff;
+  background: rgba(2, 6, 23, 0.35);
+}
+
+.promo-video-tab.active .promo-tab-badge {
+  background: rgba(var(--primary-rgb), 0.45);
+}
+
+.promo-tab-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.promo-tab-meta strong {
+  font-size: 12px;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.promo-tab-meta small {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.promo-video-tab.active .promo-tab-meta small {
+  color: var(--accent);
+}
+
+html[data-color-mode="light"] .promo-video-tab.active .promo-tab-meta small {
+  color: var(--primary);
+}
+
+@media (max-width: 640px) {
+  .promo-video-tabs {
+    grid-template-columns: 1fr;
+  }
+
+  .promo-tab-thumb {
+    width: 72px;
+  }
+}
+
+/* Marquee Arah Kiri ke Kanan (Asix Library / Hasil Karya) */
+.cards-marquee-track.cards-marquee-reverse {
+  animation-name: asixCardsScrollReverse;
+}
+
+@keyframes asixCardsScrollReverse {
+  0% {
+    transform: translateX(-50%);
+  }
+  100% {
+    transform: translateX(0);
+  }
+}
+
+/* Kartu Marquee Halaman Depan Lebih Kompak (Muat 2 Baris Store + Library di Layar 100%) */
+.home-section-marquee {
+  padding: 14px 0 16px;
+}
+
+.home-section-marquee .section-head {
+  margin-bottom: 12px;
+}
+
+.home-section-marquee .section-head h2 {
+  font-size: clamp(19px, 2.1vw, 23px);
+  margin-top: 4px;
+}
+
+.home-section-marquee .section-head p {
+  font-size: 13px;
+}
+
+.cards-marquee-wrap .cards-marquee-group {
+  gap: 14px;
+  padding-right: 14px;
+}
+
+.cards-marquee-wrap .media-card {
+  width: 268px;
+  border-radius: 15px;
+}
+
+.cards-marquee-wrap .media-cover {
+  aspect-ratio: 16 / 9;
+}
+
+.cards-marquee-wrap .media-body {
+  padding: 11px 13px 12px;
+}
+
+.cards-marquee-wrap .media-body h3 {
+  font-size: 14.5px;
+  line-height: 1.3;
+  margin-bottom: 4px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.cards-marquee-wrap .media-body p {
+  font-size: 12.2px;
+  line-height: 1.45;
+  margin-bottom: 9px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.cards-marquee-wrap .price-row {
+  margin-bottom: 8px;
+}
+
+.cards-marquee-wrap .price-now {
+  font-size: 15.5px;
+}
+
+.cards-marquee-wrap .btn-sm {
+  padding: 7px 11px;
+  font-size: 12px;
+}
+
+@media (max-width: 960px) {
+  .cards-marquee-wrap .media-card {
+    width: 248px;
+  }
+}
+
+@media (max-width: 640px) {
+  .cards-marquee-wrap .media-card {
+    width: 232px;
   }
 }
