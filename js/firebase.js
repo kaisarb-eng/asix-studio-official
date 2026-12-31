@@ -221,11 +221,12 @@ export async function saveModulDoc(modulId, data, isNew = false) {
     updated_at: serverTimestamp()
   };
 
-  if (data.show_in_store !== undefined) {
-    payload.show_in_store = Boolean(data.show_in_store);
-  }
+  // Jaga kompatibilitas penuh dengan modul lama & import CSV (tidak menimpa field yang tidak dikirim)
   if (data.payment_mode !== undefined) {
     payload.payment_mode = data.payment_mode === "pos" ? "pos" : "lynk";
+  }
+  if (data.show_in_store !== undefined) {
+    payload.show_in_store = Boolean(data.show_in_store);
   }
 
   if (isNew) {
@@ -702,6 +703,10 @@ export async function saveProductDoc(productId, data, isNew = false) {
     status: data.status === "nonaktif" ? "nonaktif" : "aktif",
     updated_at: serverTimestamp()
   };
+  // Jaga kompatibilitas penuh dengan produk lama (tidak menimpa field yang tidak dikirim)
+  if (data.infografis_url !== undefined) {
+    payload.infografis_url = String(data.infografis_url || "").trim();
+  }
   if (isNew) {
     payload.created_at = serverTimestamp();
   }
