@@ -1,6 +1,6 @@
 // =============================================================================
 // ASIX STUDIO OFFICIAL — Modul Super Admin Store & Kasir POS (Tahap 5 FINAL)
-// 1. Kelola Produk Digital (CRUD + Cover Cloudinary + Mode Internal/Eksternal)
+// 1. Kelola Produk Digital (CRUD + Cover & Infografis Cloudinary + Mode Internal/Eksternal)
 // 2. Pesanan Online & Laporan Omzet (Verifikasi 1-Klik, Bukti Cloudinary, CSV)
 // 3. Kasir / POS Manual (Produk Store + Modul + Item Custom, Diskon, Struk 58mm)
 // =============================================================================
@@ -14,8 +14,6 @@ import {
   saveProductDoc,
   deleteProductDoc,
   fetchAllModuls,
-  fetchAllMembers,
-  saveMemberDoc,
   fetchAllOrdersAdmin,
   createStoreOrder,
   updateOrderStatusAdmin,
@@ -50,7 +48,6 @@ const storeAdminState = {
   subTab: "products", // products | orders | pos
   products: [],
   moduls: [],
-  members: [],
   orders: [],
   // Filters Produk
   search: "",
@@ -84,17 +81,15 @@ export function setStoreAdminSubTab(tabKey) {
 }
 
 export async function renderStoreAdminTab(panelEl) {
-  const [products, moduls, orders, members] = await Promise.all([
+  const [products, moduls, orders] = await Promise.all([
     fetchAllProducts(),
     fetchAllModuls(),
-    fetchAllOrdersAdmin(),
-    fetchAllMembers()
+    fetchAllOrdersAdmin()
   ]);
 
   storeAdminState.products = products;
   storeAdminState.moduls = moduls;
   storeAdminState.orders = orders;
-  storeAdminState.members = members;
 
   const pendingOrdersCount = orders.filter((o) => o.status === "menunggu_verifikasi").length;
 
@@ -232,6 +227,7 @@ function paintProductsList(parentPanelEl) {
               <div class="admin-meta-row">
                 <span>🏷️ ${escapeHtml(p.kategori || "Produk Digital")}</span>
                 <span>💰 ${escapeHtml(priceText)}</span>
+                ${p.infografis_url ? `<span>🖼️ Ada Infografis</span>` : ""}
                 ${p.akses_url ? `<span>🔗 Ada Link Akses Digital</span>` : ""}
               </div>
             </div>
@@ -305,6 +301,8 @@ function openProductModal(existing = null, parentPanelEl) {
     ? Number(existing.urutan) || 1
     : storeAdminState.products.reduce((m, p) => Math.max(m, Number(p.urutan) || 0), 0) + 1;
   const previewSrc = normalizeImageUrl(existing?.cover_url || "");
+  const currentInfoUrl = String(existing?.infografis_url || "").trim();
+  const infoPreviewSrc = normalizeImageUrl(currentInfoUrl);
   const fiturLines = Array.isArray(existing?.fitur_list) ? existing.fitur_list.join("\n") : "";
 
   openModal({
@@ -357,6 +355,26 @@ function openProductModal(existing = null, parentPanelEl) {
               </label>
               <input id="pCoverUrl" type="hidden" value="${escapeHtml(existing?.cover_url || "")}" />
               <div id="prodCoverStatus" class="field-hint" style="margin-top:6px;">Otomatis dikompres &lt; 200 KB ke Cloudinary.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>Infografis / Gambar Panduan (Opsional — Upload Galeri → Cloudinary)</label>
+          <div class="upload-inline">
+            <div class="cover-upload-preview" id="prodInfoPreviewBox">
+              ${infoPreviewSrc ? `<img src="${escapeHtml(infoPreviewSrc)}" alt="Infografis Panduan" />` : "Belum ada infografis"}
+            </div>
+            <div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+                <label class="btn btn-secondary btn-sm" style="cursor:pointer;">
+                  📤 Pilih Infografis Panduan
+                  <input id="inpProdInfoFile" type="file" accept="image/*" style="display:none;" />
+                </label>
+                <button type="button" class="btn btn-ghost btn-xs" id="btnRemoveProdInfo" ${currentInfoUrl ? "" : "hidden"}>🗑️ Hapus</button>
+              </div>
+              <input id="pInfografisUrl" type="hidden" value="${escapeHtml(currentInfoUrl)}" />
+              <div id="prodInfoStatus" class="field-hint" style="margin-top:6px;">Tampil di Detail Produk &amp; bisa diperbesar/diunduh pelanggan (otomatis dikompres &lt; 200 KB ke Cloudinary).</div>
             </div>
           </div>
         </div>
@@ -433,6 +451,39 @@ function openProductModal(existing = null, parentPanelEl) {
     }
   });
 
+  document.getElementById("inpProdInfoFile")?.addEventListener("change", async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const statusEl = document.getElementById("prodInfoStatus");
+    const box = document.getElementById("prodInfoPreviewBox");
+    const rmBtn = document.getElementById("btnRemoveProdInfo");
+    if (statusEl) statusEl.textContent = "Mengompres & upload infografis ke Cloudinary...";
+    try {
+      const res = await uploadImageToStorage(file);
+      document.getElementById("pInfografisUrl").value = res.url;
+      if (box) box.innerHTML = `<img src="${escapeHtml(res.url)}" alt="Infografis Panduan" />`;
+      if (rmBtn) rmBtn.hidden = false;
+      if (statusEl) statusEl.textContent = `✓ Terunggah (${formatBytes(res.compressedBytes)}) — klik Simpan Produk.`;
+      showToast("Infografis panduan berhasil diunggah!", "success");
+    } catch (err) {
+      if (statusEl) statusEl.textContent = err.message;
+      showToast(err.message, "error");
+    } finally {
+      e.target.value = "";
+    }
+  });
+
+  document.getElementById("btnRemoveProdInfo")?.addEventListener("click", () => {
+    const hidden = document.getElementById("pInfografisUrl");
+    const box = document.getElementById("prodInfoPreviewBox");
+    const rmBtn = document.getElementById("btnRemoveProdInfo");
+    const statusEl = document.getElementById("prodInfoStatus");
+    if (hidden) hidden.value = "";
+    if (box) box.textContent = "Belum ada infografis";
+    if (rmBtn) rmBtn.hidden = true;
+    if (statusEl) statusEl.textContent = "Infografis dihapus — klik Simpan Produk untuk menerapkan.";
+  });
+
   document.getElementById("formProductModal")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const btn = document.getElementById("btnSaveProdM");
@@ -453,6 +504,7 @@ function openProductModal(existing = null, parentPanelEl) {
           deskripsi: document.getElementById("pDeskripsi").value.trim(),
           fitur_list: fiturList,
           cover_url: document.getElementById("pCoverUrl").value.trim(),
+          infografis_url: document.getElementById("pInfografisUrl")?.value.trim() || "",
           harga_normal: Number(document.getElementById("pHargaNormal").value) || 0,
           harga_promo: Number(document.getElementById("pHargaPromo").value) || 0,
           checkout_mode: document.getElementById("pCheckoutMode").value,
@@ -610,18 +662,6 @@ function paintAdminOrdersList(parentPanelEl) {
                 ? `<button type="button" class="btn btn-primary btn-xs" data-quick-lunas="${escapeHtml(o.id)}">✅ Lunas</button>`
                 : ""
             }
-            ${
-              o.pembeli_email
-                ? (() => {
-                    const existMbr = storeAdminState.members.find(
-                      (m) => (m.email || m.id || "").toLowerCase() === String(o.pembeli_email || "").trim().toLowerCase()
-                    );
-                    return existMbr
-                      ? `<button type="button" class="btn btn-secondary btn-xs" data-promote-member="${escapeHtml(o.id)}" title="Email sudah terdaftar (${escapeHtml(existMbr.member_id || "Member")}) — klik untuk update akses modul">👤 Update Member</button>`
-                      : `<button type="button" class="btn btn-primary btn-xs" data-promote-member="${escapeHtml(o.id)}" title="Daftarkan email pembeli ini menjadi Member Asix">👤+ Member</button>`;
-                  })()
-                : ""
-            }
             <button type="button" class="btn btn-secondary btn-xs" data-detail-order="${escapeHtml(o.id)}">👁️ Detail</button>
             <button type="button" class="btn btn-ghost btn-xs" data-print-58="${escapeHtml(o.id)}" title="Cetak Struk Thermal 58mm">🧾 58mm</button>
             <button type="button" class="btn btn-ghost btn-xs" data-print-a4="${escapeHtml(o.id)}" title="Cetak Invoice A4">📄 A4</button>
@@ -644,13 +684,6 @@ function paintAdminOrdersList(parentPanelEl) {
         showToast(`Gagal verifikasi: ${err.message}`, "error");
         btn.disabled = false;
       }
-    });
-  });
-
-  box.querySelectorAll("[data-promote-member]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      const target = storeAdminState.orders.find((o) => o.id === btn.dataset.promoteMember);
-      if (target) openQuickPromoteMemberModal(target, parentPanelEl);
     });
   });
 
@@ -784,11 +817,6 @@ function openAdminOrderDetailModal(order, parentPanelEl) {
 
       <div class="modal-action-stack">
         ${
-          order.pembeli_email
-            ? `<button type="button" class="btn btn-primary modal-btn-full" id="btnOrdModalPromoteMember">👤 Jadikan / Update Member Asix (${escapeHtml(order.pembeli_email)})</button>`
-            : ""
-        }
-        ${
           waBuyerHref
             ? `
               <a href="${escapeHtml(buildWaLink(order.pembeli_wa, buildThermalWaText(order, true)))}" target="_blank" rel="noopener noreferrer" class="btn btn-primary modal-btn-full">
@@ -814,9 +842,6 @@ function openAdminOrderDetailModal(order, parentPanelEl) {
   });
 
   document.getElementById("btnCloseOrdModal")?.addEventListener("click", closeModal);
-  document.getElementById("btnOrdModalPromoteMember")?.addEventListener("click", () => {
-    openQuickPromoteMemberModal(order, parentPanelEl);
-  });
   document.getElementById("btnOrdModal58")?.addEventListener("click", () => printOrderReceipt58mm(order));
   document.getElementById("btnOrdModalPng")?.addEventListener("click", () => downloadOrderReceiptPng(order));
   document.getElementById("btnOrdModalA4")?.addEventListener("click", () => printOrderInvoiceA4(order));
@@ -843,206 +868,6 @@ function openAdminOrderDetailModal(order, parentPanelEl) {
       showToast(`Gagal update status: ${err.message}`, "error");
       btn.disabled = false;
       btn.textContent = "💾 Simpan Status";
-    }
-  });
-}
-
-
-function detectPurchasedModulIdsFromOrder(order) {
-  const matched = new Set();
-  const modulList = storeAdminState.moduls || [];
-  const productMap = new Map((storeAdminState.products || []).map((p) => [p.id, p]));
-
-  for (const item of (order.items || [])) {
-    const pid = String(item.product_id || "").trim();
-    const itemNameLower = String(item.nama || "").trim().toLowerCase();
-
-    // 1. Cocok langsung dengan ID modul (misal MOD-001)
-    const directMod = modulList.find((m) => m.id === pid);
-    if (directMod) {
-      matched.add(directMod.id);
-      continue;
-    }
-
-    // 2. Cocok via field modul_id_terkait di produk Store
-    const prod = productMap.get(pid);
-    if (prod && prod.modul_id_terkait && modulList.some((m) => m.id === prod.modul_id_terkait)) {
-      matched.add(prod.modul_id_terkait);
-      continue;
-    }
-
-    // 3. Cocok berdasarkan nama modul yang terkandung di nama item pesanan
-    if (itemNameLower) {
-      for (const m of modulList) {
-        const modName = String(m.nama_modul || "").trim().toLowerCase();
-        if (modName && (itemNameLower === modName || itemNameLower.includes(modName) || modName.includes(itemNameLower))) {
-          matched.add(m.id);
-        }
-      }
-    }
-  }
-  return matched;
-}
-
-function openQuickPromoteMemberModal(order, parentPanelEl) {
-  const emailNorm = String(order.pembeli_email || "").trim().toLowerCase();
-  if (!emailNorm || !emailNorm.includes("@")) {
-    showToast("Pesanan ini tidak memiliki alamat email Gmail yang valid.", "error");
-    return;
-  }
-
-  const existingMember = (storeAdminState.members || []).find(
-    (m) => (m.email || m.id || "").toLowerCase() === emailNorm
-  );
-  const isUpdate = Boolean(existingMember);
-  const isExistingSuperAdmin = existingMember?.role === "super_admin";
-
-  const memberCode = isUpdate
-    ? (existingMember.member_id || generateNextCode((storeAdminState.members || []).map((m) => m.member_id), "MBR-", 4))
-    : generateNextCode((storeAdminState.members || []).map((m) => m.member_id), "MBR-", 4);
-
-  const preCheckedModuls = new Set(Array.isArray(existingMember?.modul_ids) ? existingMember.modul_ids : []);
-  const autoDetectedModuls = detectPurchasedModulIdsFromOrder(order);
-  autoDetectedModuls.forEach((id) => preCheckedModuls.add(id));
-
-  const code = order.order_id || order.id;
-  const boughtItemsText = (order.items || []).map((i) => `${i.nama} (x${i.qty})`).join(", ");
-
-  const modulChecklistHtml = (storeAdminState.moduls || []).length === 0
-    ? `<p class="field-hint" style="margin:0;">Belum ada modul di Asix Academy.</p>`
-    : `
-      <div class="modul-checklist-grid">
-        ${storeAdminState.moduls
-          .map((mod) => {
-            const isChecked = preCheckedModuls.has(mod.id);
-            const isNewlyDetected = autoDetectedModuls.has(mod.id);
-            return `
-              <label class="modul-check-item">
-                <input type="checkbox" name="quick_member_modul_ids" value="${escapeHtml(mod.id)}" ${isChecked ? "checked" : ""} />
-                <span>
-                  <strong>${escapeHtml(mod.nama_modul)}</strong>
-                  <small>${escapeHtml(mod.id)}${isNewlyDetected ? " • ✨ Terdeteksi di pesanan ini" : ""}</small>
-                </span>
-              </label>
-            `;
-          })
-          .join("")}
-      </div>
-    `;
-
-  openModal({
-    title: isUpdate ? `Update Member — ${existingMember.nama || emailNorm}` : `Jadikan Member Baru — ${code}`,
-    size: "lg",
-    bodyHtml: `
-      <div class="modul-highlight-note" style="margin-bottom:14px;">
-        ${
-          isUpdate
-            ? `ℹ️ Email <strong>${escapeHtml(emailNorm)}</strong> sudah terdaftar (<code>${escapeHtml(memberCode)}</code>). Menyimpan akan <strong>memperbarui data &amp; menambah akses modul tanpa bikin data ganda</strong>.`
-            : `✨ Data Nama, Email, dan No. WA terisi otomatis dari pesanan <strong>${escapeHtml(code)}</strong>. Cek centang modul di bawah lalu klik Simpan.`
-        }
-        ${boughtItemsText ? `<div style="margin-top:4px;font-size:12px;color:var(--text-soft);">Item dibeli: ${escapeHtml(boughtItemsText)}</div>` : ""}
-      </div>
-
-      <form id="formQuickPromoteMember">
-        <div class="form-grid-2">
-          <div class="field">
-            <label for="qmId">ID Member</label>
-            <input id="qmId" type="text" value="${escapeHtml(memberCode)}" readonly />
-          </div>
-          <div class="field">
-            <label for="qmNama">Nama Lengkap *</label>
-            <input id="qmNama" type="text" value="${escapeHtml(existingMember?.nama || order.pembeli_nama || "")}" required />
-          </div>
-        </div>
-
-        <div class="form-grid-2">
-          <div class="field">
-            <label for="qmEmail">Email Gmail (ID Login Google)</label>
-            <input id="qmEmail" type="email" value="${escapeHtml(emailNorm)}" readonly />
-          </div>
-          <div class="field">
-            <label for="qmWa">No. WhatsApp</label>
-            <input id="qmWa" type="text" value="${escapeHtml(existingMember?.whatsapp || order.pembeli_wa || "")}" placeholder="08..." />
-          </div>
-        </div>
-
-        <div class="field">
-          <label for="qmStatus">Status Akses</label>
-          <select id="qmStatus" ${isExistingSuperAdmin ? "disabled" : ""}>
-            <option value="aktif" selected>Aktif (Bisa Login Google)</option>
-            <option value="nonaktif">Nonaktif</option>
-          </select>
-        </div>
-
-        <div class="field" style="margin-bottom:0;">
-          <div class="modul-checklist-box">
-            <div class="modul-checklist-head">
-              <strong style="font-size:13.5px;">🎓 Akses Modul yang Dibuka</strong>
-              <div style="display:flex;gap:6px;">
-                <button type="button" class="btn btn-ghost btn-xs" id="btnQmCheckAll">Pilih Semua</button>
-                <button type="button" class="btn btn-ghost btn-xs" id="btnQmUncheckAll">Kosongkan</button>
-              </div>
-            </div>
-            ${modulChecklistHtml}
-          </div>
-        </div>
-      </form>
-    `,
-    footerHtml: `
-      <button type="button" class="btn btn-ghost btn-sm" id="btnCancelQm">Batal</button>
-      <button type="submit" form="formQuickPromoteMember" class="btn btn-primary btn-sm" id="btnSaveQm">
-        ${isUpdate ? "💾 Update Akses Member" : "💾 Simpan sebagai Member Aktif"}
-      </button>
-    `
-  });
-
-  document.getElementById("btnCancelQm")?.addEventListener("click", closeModal);
-  document.getElementById("btnQmCheckAll")?.addEventListener("click", () => {
-    document.querySelectorAll('input[name="quick_member_modul_ids"]').forEach((cb) => { cb.checked = true; });
-  });
-  document.getElementById("btnQmUncheckAll")?.addEventListener("click", () => {
-    document.querySelectorAll('input[name="quick_member_modul_ids"]').forEach((cb) => { cb.checked = false; });
-  });
-
-  document.getElementById("formQuickPromoteMember")?.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const nama = document.getElementById("qmNama").value.trim();
-    const whatsapp = document.getElementById("qmWa").value.trim();
-    const status = isExistingSuperAdmin ? "aktif" : (document.getElementById("qmStatus")?.value || "aktif");
-    const role = isExistingSuperAdmin ? "super_admin" : (existingMember?.role || "member");
-    const checkedModuls = Array.from(document.querySelectorAll('input[name="quick_member_modul_ids"]:checked'))
-      .map((cb) => cb.value);
-
-    const btn = document.getElementById("btnSaveQm");
-    btn.disabled = true;
-    btn.textContent = "Menyimpan...";
-
-    try {
-      await saveMemberDoc(
-        emailNorm,
-        {
-          member_id: memberCode,
-          nama: nama || order.pembeli_nama || "Member Asix",
-          whatsapp,
-          status,
-          role,
-          modul_ids: checkedModuls
-        },
-        !isUpdate
-      );
-      closeModal();
-      showToast(
-        isUpdate
-          ? `Member ${nama} (${emailNorm}) berhasil diperbarui tanpa duplikat!`
-          : `Member baru ${nama} (${emailNorm}) berhasil diaktifkan!`,
-        "success",
-        4000
-      );
-      await renderStoreAdminTab(parentPanelEl);
-    } catch (err) {
-      showToast(`Gagal menyimpan member: ${err.message}`, "error");
-      btn.disabled = false;
-      btn.textContent = isUpdate ? "💾 Update Akses Member" : "💾 Simpan sebagai Member Aktif";
     }
   });
 }

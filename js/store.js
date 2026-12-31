@@ -82,6 +82,16 @@ function getEffectivePrice(p) {
   return promo > 0 ? promo : normal;
 }
 
+function buildImageDownloadUrl(rawUrl) {
+  const url = String(rawUrl || "").trim();
+  if (!url) return "";
+  // Sisipkan fl_attachment untuk aset Cloudinary agar langsung auto-download
+  if (/^https?:\/\/res\.cloudinary\.com\/[^/]+\/image\/upload\//i.test(url) && !/\/fl_attachment(\/|,)/i.test(url)) {
+    return url.replace(/\/image\/upload\//i, "/image/upload/fl_attachment/");
+  }
+  return url;
+}
+
 function renderStorePriceHtml(p) {
   const normal = Number(p.harga_normal) || 0;
   const promo = Number(p.harga_promo) || 0;
@@ -131,6 +141,7 @@ export async function renderStorePage(mountEl, subParam = "") {
           deskripsi: m.deskripsi || "Modul belajar terstruktur ASIX STUDIO.",
           fitur_list: m.preview_text ? [m.preview_text] : [],
           cover_url: m.cover_url || "",
+          infografis_url: m.infografis_url || "",
           harga_normal: Number(m.harga_normal) || 0,
           harga_promo: Number(m.harga_promo) || 0,
           checkout_mode: hasExternal ? "external" : "internal",
@@ -364,6 +375,9 @@ function renderCatalogTab(viewport) {
 
 function openProductDetailModal(product) {
   const coverSrc = normalizeImageUrl(product.cover_url);
+  const rawInfoSrc = normalizeImageUrl(product.infografis_url || "");
+  const infoSrc = rawInfoSrc && !/^(javascript|data|vbscript):/i.test(rawInfoSrc) ? rawInfoSrc : "";
+  const infoDownloadUrl = infoSrc ? buildImageDownloadUrl(infoSrc) : "";
   const isExt = product.checkout_mode === "external" && Boolean(product.external_url);
   const features = Array.isArray(product.fitur_list) ? product.fitur_list.filter(Boolean) : [];
 
@@ -387,6 +401,24 @@ function openProductDetailModal(product) {
               <ul class="rich-ul" style="margin:0;">
                 ${features.map((f) => `<li>${escapeHtml(f)}</li>`).join("")}
               </ul>
+            </div>
+          `
+          : ""
+      }
+      ${
+        infoSrc
+          ? `
+            <div class="checkout-summary-box" style="margin-top:16px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
+                <strong style="font-size:13.5px;">📘 Infografis &amp; Panduan Singkat</strong>
+                <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                  <a href="${escapeHtml(infoSrc)}" target="_blank" rel="noopener noreferrer" class="btn btn-secondary btn-xs">🔍 Perbesar ↗</a>
+                  <a href="${escapeHtml(infoDownloadUrl)}" target="_blank" rel="noopener noreferrer" download class="btn btn-primary btn-xs">⬇️ Unduh Gambar</a>
+                </div>
+              </div>
+              <a href="${escapeHtml(infoSrc)}" target="_blank" rel="noopener noreferrer" title="Klik untuk memperbesar infografis" style="display:block;border-radius:10px;overflow:hidden;border:1px solid var(--border-glass);">
+                <img src="${escapeHtml(infoSrc)}" alt="Infografis ${escapeHtml(product.nama)}" loading="lazy" style="width:100%;max-height:520px;object-fit:contain;display:block;margin:0 auto;background:rgba(0,0,0,0.18);" />
+              </a>
             </div>
           `
           : ""
